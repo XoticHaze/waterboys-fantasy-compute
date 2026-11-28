@@ -1,6 +1,6 @@
 {
   "activation_authorized": false,
-  "automatic_completion_calls": 14,
+  "automatic_completion_calls": 0,
   "benchmark_due": [],
   "catalog": {
     "calls": 1,
@@ -57,9 +57,9 @@
       "z-ai/glm-5.3-flash"
     ],
     "head_sha": "494cb5ad97b0981a956969e42872b65e9bcb4fc3",
-    "observed_at": "2026-11-27T19:02:36.660875+00:00",
+    "observed_at": "2026-11-28T17:37:06.020170+00:00",
     "run_attempt": 1,
-    "run_id": 46053723153
+    "run_id": 46171361318
   },
   "history_complete": true,
   "next_action": "reuse_current_benchmarks",
@@ -117,7 +117,7 @@
       "attempted_tasks": 4,
       "job_id": 140691048704,
       "model": "poolside/laguna-xs-2.1",
-      "observed_at": "2026-11-27T19:03:01.011401+00:00",
+      "observed_at": "2026-11-27T19:03:19.051186+00:00",
       "p50_ms": 1618.5,
       "passed_tasks": 4,
       "run_id": 46053723153
@@ -126,7 +126,7 @@
       "attempted_tasks": 4,
       "job_id": 140691048704,
       "model": "stepfun-ai/step-5-preview",
-      "observed_at": "2026-11-27T19:03:01.011427+00:00",
+      "observed_at": "2026-11-27T19:03:19.051517+00:00",
       "p50_ms": 1649.5,
       "passed_tasks": 4,
       "run_id": 46053723153
@@ -242,7 +242,7 @@
       "attempted_tasks": 4,
       "job_id": 140691048704,
       "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
-      "observed_at": "2026-11-27T19:02:42.624258+00:00",
+      "observed_at": "2026-11-27T19:03:19.050472+00:00",
       "passed_tasks": 3,
       "run_id": 46053723153
     },
@@ -250,7 +250,7 @@
       "attempted_tasks": 1,
       "job_id": 140691048704,
       "model": "nvidia/nvclip",
-      "observed_at": "2026-11-27T19:02:42.624268+00:00",
+      "observed_at": "2026-11-27T19:03:19.050549+00:00",
       "passed_tasks": 0,
       "run_id": 46053723153
     },
@@ -258,7 +258,7 @@
       "attempted_tasks": 4,
       "job_id": 140691048704,
       "model": "poolside/laguna-xs-2.1",
-      "observed_at": "2026-11-27T19:03:01.011401+00:00",
+      "observed_at": "2026-11-27T19:03:19.051186+00:00",
       "passed_tasks": 4,
       "run_id": 46053723153
     },
@@ -266,7 +266,7 @@
       "attempted_tasks": 4,
       "job_id": 140691048704,
       "model": "stepfun-ai/step-5-preview",
-      "observed_at": "2026-11-27T19:03:01.011427+00:00",
+      "observed_at": "2026-11-27T19:03:19.051517+00:00",
       "passed_tasks": 4,
       "run_id": 46053723153
     },
@@ -274,7 +274,7 @@
       "attempted_tasks": 1,
       "job_id": 140691048704,
       "model": "z-ai/glm-5.3-flash",
-      "observed_at": "2026-11-27T19:03:19.048025+00:00",
+      "observed_at": "2026-11-27T19:03:19.051935+00:00",
       "passed_tasks": 0,
       "run_id": 46053723153
     }
