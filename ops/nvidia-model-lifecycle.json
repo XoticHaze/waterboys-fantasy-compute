@@ -1,7 +1,12 @@
 {
   "activation_authorized": false,
   "automatic_completion_calls": 0,
-  "benchmark_due": [],
+  "benchmark_due": [
+    {
+      "model": "thinkingmachines/inkling-2-mini",
+      "reason": "no_prior_benchmark"
+    }
+  ],
   "catalog": {
     "calls": 1,
     "catalog_http": 200,
@@ -36,6 +41,7 @@
       "poolside/laguna-xs-2.1",
       "snowflake/arctic-embed-l",
       "stepfun-ai/step-5-preview",
+      "thinkingmachines/inkling-2-mini",
       "thinkingmachines/inkling-2-small",
       "z-ai/glm-5.3-flash"
     ],
@@ -57,16 +63,17 @@
       "perplexity-ai/pplx-decider-v1.3",
       "poolside/laguna-xs-2.1",
       "stepfun-ai/step-5-preview",
+      "thinkingmachines/inkling-2-mini",
       "thinkingmachines/inkling-2-small",
       "z-ai/glm-5.3-flash"
     ],
     "head_sha": "494cb5ad97b0981a956969e42872b65e9bcb4fc3",
-    "observed_at": "2026-12-07T22:57:00.697127+00:00",
+    "observed_at": "2026-12-10T00:09:04.129383+00:00",
     "run_attempt": 1,
-    "run_id": 47939239965
+    "run_id": 48436968451
   },
   "history_complete": true,
-  "next_action": "reuse_current_benchmarks",
+  "next_action": "exact_model_benchmark_pending_budget_and_selector",
   "not_in_current_catalog": [
     "01-ai/yi-large",
     "ai21labs/jamba-1.5-large-instruct",
