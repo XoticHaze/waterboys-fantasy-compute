@@ -1,12 +1,7 @@
 {
   "activation_authorized": false,
-  "automatic_completion_calls": 24,
-  "benchmark_due": [
-    {
-      "model": "thinkingmachines/inkling-2-mini",
-      "reason": "no_prior_benchmark"
-    }
-  ],
+  "automatic_completion_calls": 11,
+  "benchmark_due": [],
   "catalog": {
     "calls": 1,
     "catalog_http": 200,
@@ -68,12 +63,12 @@
       "z-ai/glm-5.3-flash"
     ],
     "head_sha": "494cb5ad97b0981a956969e42872b65e9bcb4fc3",
-    "observed_at": "2026-12-13T01:14:25.111465+00:00",
+    "observed_at": "2026-12-14T01:01:10.512632+00:00",
     "run_attempt": 1,
-    "run_id": 49049939841
+    "run_id": 49188732324
   },
   "history_complete": true,
-  "next_action": "exact_model_benchmark_pending_budget_and_selector",
+  "next_action": "reuse_current_benchmarks",
   "not_in_current_catalog": [
     "01-ai/yi-large",
     "ai21labs/jamba-1.5-large-instruct",
@@ -127,7 +122,7 @@
       "attempted_tasks": 4,
       "job_id": 150876326049,
       "model": "poolside/laguna-xs-2.1",
-      "observed_at": "2026-12-13T01:15:39.251603+00:00",
+      "observed_at": "2026-12-13T01:15:39.262428+00:00",
       "p50_ms": 1620.0,
       "passed_tasks": 4,
       "run_id": 49049939841
@@ -140,6 +135,15 @@
       "p50_ms": 1911.0,
       "passed_tasks": 4,
       "run_id": 48919791154
+    },
+    {
+      "attempted_tasks": 4,
+      "job_id": 151318557124,
+      "model": "stepfun-ai/step-5-preview",
+      "observed_at": "2026-12-14T01:01:21.578268+00:00",
+      "p50_ms": 2031.5,
+      "passed_tasks": 4,
+      "run_id": 49188732324
     },
     {
       "attempted_tasks": 4,
@@ -220,7 +224,7 @@
       "attempted_tasks": 4,
       "job_id": 150876326049,
       "model": "mistralai/mistral-large-4-1t-a52b",
-      "observed_at": "2026-12-13T01:15:04.802335+00:00",
+      "observed_at": "2026-12-13T01:15:39.256386+00:00",
       "passed_tasks": 0,
       "run_id": 49049939841
     },
@@ -228,7 +232,7 @@
       "attempted_tasks": 2,
       "job_id": 150876326049,
       "model": "moonshotai/kimi-k3.1-pro",
-      "observed_at": "2026-12-13T01:15:04.802375+00:00",
+      "observed_at": "2026-12-13T01:15:39.256789+00:00",
       "passed_tasks": 1,
       "run_id": 49049939841
     },
@@ -236,7 +240,7 @@
       "attempted_tasks": 4,
       "job_id": 150876326049,
       "model": "nvidia/ising-calibration-1.5-31b",
-      "observed_at": "2026-12-13T01:15:24.228138+00:00",
+      "observed_at": "2026-12-13T01:15:39.258224+00:00",
       "passed_tasks": 2,
       "run_id": 49049939841
     },
@@ -244,7 +248,7 @@
       "attempted_tasks": 4,
       "job_id": 150876326049,
       "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-      "observed_at": "2026-12-13T01:15:24.228175+00:00",
+      "observed_at": "2026-12-13T01:15:39.259161+00:00",
       "passed_tasks": 2,
       "run_id": 49049939841
     },
@@ -252,7 +256,7 @@
       "attempted_tasks": 4,
       "job_id": 150876326049,
       "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
-      "observed_at": "2026-12-13T01:15:29.806322+00:00",
+      "observed_at": "2026-12-13T01:15:39.260637+00:00",
       "passed_tasks": 3,
       "run_id": 49049939841
     },
@@ -260,7 +264,7 @@
       "attempted_tasks": 1,
       "job_id": 150876326049,
       "model": "nvidia/nvclip",
-      "observed_at": "2026-12-13T01:15:29.806334+00:00",
+      "observed_at": "2026-12-13T01:15:39.260835+00:00",
       "passed_tasks": 0,
       "run_id": 49049939841
     },
@@ -268,7 +272,7 @@
       "attempted_tasks": 1,
       "job_id": 150876326049,
       "model": "perplexity-ai/pplx-decider-v1.3",
-      "observed_at": "2026-12-13T01:15:39.251543+00:00",
+      "observed_at": "2026-12-13T01:15:39.261631+00:00",
       "passed_tasks": 0,
       "run_id": 49049939841
     },
@@ -276,33 +280,41 @@
       "attempted_tasks": 4,
       "job_id": 150876326049,
       "model": "poolside/laguna-xs-2.1",
-      "observed_at": "2026-12-13T01:15:39.251603+00:00",
+      "observed_at": "2026-12-13T01:15:39.262428+00:00",
       "passed_tasks": 4,
       "run_id": 49049939841
     },
     {
-      "attempted_tasks": 1,
-      "job_id": 146185394430,
+      "attempted_tasks": 4,
+      "job_id": 151318557124,
       "model": "stepfun-ai/step-5-preview",
-      "observed_at": "2026-12-06T17:58:33.949240+00:00",
-      "passed_tasks": 0,
-      "run_id": 47682135757
+      "observed_at": "2026-12-14T01:01:21.578268+00:00",
+      "passed_tasks": 4,
+      "run_id": 49188732324
     },
     {
       "attempted_tasks": 4,
-      "job_id": 146185394430,
-      "model": "thinkingmachines/inkling-2-small",
-      "observed_at": "2026-12-06T17:58:33.949649+00:00",
+      "job_id": 151318557124,
+      "model": "thinkingmachines/inkling-2-mini",
+      "observed_at": "2026-12-14T01:01:21.578306+00:00",
       "passed_tasks": 3,
-      "run_id": 47682135757
+      "run_id": 49188732324
+    },
+    {
+      "attempted_tasks": 2,
+      "job_id": 151318557124,
+      "model": "thinkingmachines/inkling-2-small",
+      "observed_at": "2026-12-14T01:02:07.984093+00:00",
+      "passed_tasks": 1,
+      "run_id": 49188732324
     },
     {
       "attempted_tasks": 1,
-      "job_id": 146185394430,
+      "job_id": 151318557124,
       "model": "z-ai/glm-5.3-flash",
-      "observed_at": "2026-12-06T17:58:33.950114+00:00",
+      "observed_at": "2026-12-14T01:02:07.984101+00:00",
       "passed_tasks": 0,
-      "run_id": 47682135757
+      "run_id": 49188732324
     }
   ],
   "schema": "commandcenter.nvidia_catalog_lifecycle.v1"
