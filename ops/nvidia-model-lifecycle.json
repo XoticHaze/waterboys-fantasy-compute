@@ -1,7 +1,12 @@
 {
   "activation_authorized": false,
-  "automatic_completion_calls": 11,
-  "benchmark_due": [],
+  "automatic_completion_calls": 0,
+  "benchmark_due": [
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "reason": "no_prior_benchmark"
+    }
+  ],
   "catalog": {
     "calls": 1,
     "catalog_http": 200,
@@ -34,6 +39,7 @@
       "nvidia/riva-translate-4b-instruct-v2",
       "perplexity-ai/pplx-decider-v1.3",
       "poolside/laguna-xs-2.1",
+      "qwen/qwen4-35b-a3b",
       "snowflake/arctic-embed-l",
       "stepfun-ai/step-5-preview",
       "thinkingmachines/inkling-2-mini",
@@ -57,18 +63,19 @@
       "nvidia/nvclip",
       "perplexity-ai/pplx-decider-v1.3",
       "poolside/laguna-xs-2.1",
+      "qwen/qwen4-35b-a3b",
       "stepfun-ai/step-5-preview",
       "thinkingmachines/inkling-2-mini",
       "thinkingmachines/inkling-2-small",
       "z-ai/glm-5.3-flash"
     ],
     "head_sha": "494cb5ad97b0981a956969e42872b65e9bcb4fc3",
-    "observed_at": "2026-12-14T01:01:10.512632+00:00",
+    "observed_at": "2026-12-15T06:44:21.235678+00:00",
     "run_attempt": 1,
-    "run_id": 49188732324
+    "run_id": 49481676469
   },
   "history_complete": true,
-  "next_action": "reuse_current_benchmarks",
+  "next_action": "exact_model_benchmark_pending_budget_and_selector",
   "not_in_current_catalog": [
     "01-ai/yi-large",
     "ai21labs/jamba-1.5-large-instruct",
@@ -140,7 +147,7 @@
       "attempted_tasks": 4,
       "job_id": 151318557124,
       "model": "stepfun-ai/step-5-preview",
-      "observed_at": "2026-12-14T01:01:21.578268+00:00",
+      "observed_at": "2026-12-14T01:02:07.987683+00:00",
       "p50_ms": 2031.5,
       "passed_tasks": 4,
       "run_id": 49188732324
@@ -288,7 +295,7 @@
       "attempted_tasks": 4,
       "job_id": 151318557124,
       "model": "stepfun-ai/step-5-preview",
-      "observed_at": "2026-12-14T01:01:21.578268+00:00",
+      "observed_at": "2026-12-14T01:02:07.987683+00:00",
       "passed_tasks": 4,
       "run_id": 49188732324
     },
@@ -296,7 +303,7 @@
       "attempted_tasks": 4,
       "job_id": 151318557124,
       "model": "thinkingmachines/inkling-2-mini",
-      "observed_at": "2026-12-14T01:01:21.578306+00:00",
+      "observed_at": "2026-12-14T01:02:07.988432+00:00",
       "passed_tasks": 3,
       "run_id": 49188732324
     },
@@ -304,7 +311,7 @@
       "attempted_tasks": 2,
       "job_id": 151318557124,
       "model": "thinkingmachines/inkling-2-small",
-      "observed_at": "2026-12-14T01:02:07.984093+00:00",
+      "observed_at": "2026-12-14T01:02:07.989276+00:00",
       "passed_tasks": 1,
       "run_id": 49188732324
     },
@@ -312,7 +319,7 @@
       "attempted_tasks": 1,
       "job_id": 151318557124,
       "model": "z-ai/glm-5.3-flash",
-      "observed_at": "2026-12-14T01:02:07.984101+00:00",
+      "observed_at": "2026-12-14T01:02:07.989421+00:00",
       "passed_tasks": 0,
       "run_id": 49188732324
     }
