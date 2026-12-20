@@ -1,11 +1,15 @@
 import copy
+from contextlib import redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from urllib.error import HTTPError
+from unittest.mock import patch
 
+import nvidia_worker_readback as cli
 from nvidia_worker_readback import BASE, MAX, Held, NoRedirect, bound_store, fixed_get, inspect
 
 DEP = "00000000-0000-4000-8000-000000000001"
@@ -150,3 +154,17 @@ class Client(unittest.TestCase):
                 raise HTTPError(BASE,403,"hidden upstream details",None,None)
         with self.assertRaisesRegex(Held, "^PROVIDER_HTTP_403$"):
             fixed_get("fake-bearer",Forbidden())("deployments")
+
+    def test_public_audit_entrypoint_matches_but_never_publishes_identifiers(self):
+        buf = io.StringIO()
+        with (patch.dict(os.environ, {"CLOUDFLARE_ACCOUNT_ID": cli.ACCOUNT,
+                                     "CLOUDFLARE_API_TOKEN": "fake-bearer"}, clear=True),
+              patch("sys.argv", ["readback", "--redact-identities", "--expected-version", VER]),
+              patch.object(cli, "fixed_get", return_value=packet().__getitem__),
+              redirect_stdout(buf)):
+            self.assertEqual(cli.main(), 0)
+        text = buf.getvalue()
+        obs = json.loads(text)
+        self.assertTrue(obs["expected_active_version_matched"])
+        for private in (DEP, VER, STORE, cli.ACCOUNT, "fake-bearer"):
+            self.assertNotIn(private, text)

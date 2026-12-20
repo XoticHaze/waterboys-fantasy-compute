@@ -162,6 +162,7 @@ def main():
     args.add_argument("--expected-version")
     args.add_argument("--expected-deployment")
     args.add_argument("--compare-bound-config")
+    args.add_argument("--redact-identities", action="store_true")
     ns = args.parse_args()
     out = {"schema": "commandcenter.nvidia_worker_readonly.v1",
            "observed_utc": datetime.now(timezone.utc).isoformat(),
@@ -180,6 +181,11 @@ def main():
         out.update(inspect(fixed_get(token, build_opener(NoRedirect())),
                            ns.expected_version, ns.expected_deployment,
                            bound_store(ns.compare_bound_config) if ns.compare_bound_config else None))
+        if ns.redact_identities:
+            del out["deployment_id"]
+            del out["active_version_id"]
+            out["identities_redacted"] = True
+            out["expected_active_version_matched"] = ns.expected_version is not None
         out["status"] = "ACTIVE_VERSION_METADATA_VERIFIED"
     except Held as exc:
         out.update(status="HELD", reason=str(exc))
