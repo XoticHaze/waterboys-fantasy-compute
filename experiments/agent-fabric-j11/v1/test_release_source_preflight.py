@@ -67,7 +67,7 @@ class ExactJ11OwnerReleasePreflight(unittest.TestCase):
 
     def test_all_embedded_python_blocks_parse_without_execution(self):
         chunks=scripts(self.text)
-        self.assertEqual(len(chunks),4)
+        self.assertEqual(len(chunks),5)
         for i,src in enumerate(chunks):
             with self.subTest(script=i): ast.parse(src)
 
@@ -97,6 +97,69 @@ class ExactJ11OwnerReleasePreflight(unittest.TestCase):
         self.assertIn("J11_PROVIDER_INFERENCE=NOT_ADMITTED",self.text)
         self.assertIn("NVIDIA_PROVIDER_CALLS=0",self.text)
         self.assertIn("preserve_CC_NVIDIA_DIAGNOSTIC_ENABLED",self.text)
+
+
+    def test_provider_credentials_are_scoped_to_five_named_provider_steps(self):
+        prefix=self.text.split("    steps:",1)[0]
+        self.assertNotIn("CLOUDFLARE_",prefix)
+        chunks=re.split(r"^      - (?:name|uses): ",self.text,flags=re.M)[1:]
+        auth=[chunk.splitlines()[0] for chunk in chunks if "secrets.CLOUDFLARE_API_TOKEN" in chunk]
+        self.assertEqual(auth,[
+            "Reconcile current active version, bindings, and disabled provider ingress",
+            "Materialize ephemeral bound manifest from Cloudflare trusted readback",
+            "Replay exactly existing reviewed code with preserved Secrets Store binding",
+            "Confirm exact binding and disabled diagnostic after deployment",
+            "Verify that the exact deployed version inherited original ingress and store",
+        ])
+        self.assertTrue(all(chunk.count("secrets.CLOUDFLARE_ACCOUNT_ID")==1
+                            for chunk in chunks if "secrets.CLOUDFLARE_API_TOKEN" in chunk))
+        self.assertIn("npx --offline --yes wrangler@4.151.3 deploy",self.text)
+        self.assertIn("npx --yes wrangler@4.151.3 --version",self.text)
+
+    def test_final_artifact_is_allowlisted_and_bound_to_verified_current_run(self):
+        script=scripts(self.text)[4]
+        live={
+            "version_id":"synthetic-version","deployment_id":"synthetic-deployment",
+            "run_id":"123","controller_sha":"a"*40,"api_token":"secret-sentinel",
+            "store_id":"store-sentinel","model_text":"fixture-sentinel",
+        }
+        with TemporaryDirectory() as d:
+            folder=pathlib.Path(d)
+            local=folder/"nvidia-j11-v2-source-release-status.json"
+            for variant in ("match","different-version","different-deployment","different-run","different-controller","failed-guard","preview-enabled"):
+                proof=dict(live)
+                final=dict(active_version_id=live["version_id"],deployment_id=live["deployment_id"],
+                           status="ACTIVE_VERSION_METADATA_VERIFIED", diagnostic_disabled=True,
+                           workers_dev_disabled=True, previews_disabled=True)
+                if variant=="different-version": final["active_version_id"]="other-v"
+                if variant=="different-deployment": final["deployment_id"]="other-d"
+                if variant=="different-run": proof["run_id"]="124"
+                if variant=="different-controller": proof["controller_sha"]="b"*40
+                if variant=="failed-guard": final["status"]="HELD"
+                if variant=="preview-enabled": final["previews_disabled"]=False
+                (folder/"nvidia-j11-v2-private-control-proof.json").write_text(json.dumps(proof))
+                (folder/"nvidia-after.json").write_text(json.dumps(final))
+                original=pathlib.Path.write_text
+                def within(path,*args,**kwargs):
+                    return original(local if path.name==local.name else path,*args,**kwargs)
+                with patch.dict(os.environ,{"RUNNER_TEMP":d,"GITHUB_RUN_ID":"123","GITHUB_SHA":"a"*40},clear=True), patch.object(pathlib.Path,"write_text",within):
+                    if variant=="match":
+                        exec(script,{})
+                        result=json.loads(local.read_text())
+                        self.assertEqual(set(result),{"schema","controller_sha","reviewed_source_sha",
+                            "status","production_admitted","nvidia_provider_calls","active_version_identity_private"})
+                        self.assertEqual(result["status"],"FINAL_ACTIVE_SOURCE_RELEASE_VERIFIED")
+                        self.assertFalse(result["production_admitted"])
+                        self.assertNotIn("sentinel",local.read_text())
+                        self.assertNotIn("synthetic-version",local.read_text())
+                        local.unlink()
+                    else:
+                        with self.assertRaisesRegex(SystemExit,"FINAL_CONTROL_READBACK_MISMATCH_NO_REPLAY"):
+                            exec(script,{})
+                        self.assertFalse(local.exists())
+        self.assertNotIn("NVIDIA_BOUND_WORKER_VERSION_ID=",self.text)
+        self.assertIn("path: nvidia-j11-v2-source-release-status.json",self.text)
+        self.assertNotIn("path: nvidia-j11-v2-private-control-proof.json",self.text)
 
 
 class ReleaseTransition(unittest.TestCase):

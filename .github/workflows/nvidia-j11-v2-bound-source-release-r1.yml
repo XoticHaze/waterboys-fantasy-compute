@@ -17,12 +17,10 @@ jobs:
   exact-target-bound-redeploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      GITHUB_API_READ_TOKEN: ${{ github.token }}
     steps:
       - name: Require exact separately reviewed feedback release request
+        env:
+          GITHUB_API_READ_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -118,6 +116,7 @@ jobs:
           repository: XoticHaze/research-compute-public-
           ref: e954bf5964a7d7d25888881d4894ce25400bf1ac
           fetch-depth: 2
+          persist-credentials: false
       - name: Read the reviewed fixed-provider guard from this same triggering controller revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -164,7 +163,17 @@ jobs:
           node --check src/evidence_status_loop.js
           node --check src/evidence_status_feedback_v2.js
           node --check local-probe/src/evidence_status_caller.js
+      - name: Prepare the pinned deployment CLI without provider credentials
+        working-directory: cloudflare/shared-nvidia-inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${CLOUDFLARE_API_TOKEN:-}" && test -z "${CLOUDFLARE_ACCOUNT_ID:-}"
+          npx --yes wrangler@4.151.3 --version
       - name: Reconcile current active version, bindings, and disabled provider ingress
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -178,6 +187,9 @@ jobs:
             exit 1
           fi
       - name: Materialize ephemeral bound manifest from Cloudflare trusted readback
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         working-directory: cloudflare/shared-nvidia-inference
         shell: bash
         run: |
@@ -235,6 +247,9 @@ jobs:
           print('PRODUCTION_DIAGNOSTIC_VALUE_PRESERVED=' + observed_flag)
           PY
       - name: Replay exactly existing reviewed code with preserved Secrets Store binding
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         working-directory: cloudflare/shared-nvidia-inference
         shell: bash
         run: |
@@ -259,14 +274,17 @@ jobs:
             echo 'ACTIVE_SLENDERIQ_EXACT_DEPLOYMENT_OR_BINDINGS_CHANGED'
             exit 1
           fi
-          if ! npx --yes wrangler@4.151.3 deploy --config wrangler.bound.jsonc \
+          if ! npx --offline --yes wrangler@4.151.3 deploy --config wrangler.bound.jsonc \
               > "$RUNNER_TEMP/nvidia-bound-redeploy.log" 2>&1; then
             echo 'NVIDIA_BOUND_REDEPLOY=REJECTED'
-            echo 'NVIDIA_BOUND_WORKER_UNCHANGED_UNLESS_CLOUDFLARE_CONTROL_READBACK_DISAGREES'
+            echo 'NVIDIA_BOUND_WORKER_STATE_UNVERIFIED_RECONCILE_NO_REPLAY'
             exit 1
           fi
           echo 'NVIDIA_BOUND_REDEPLOY=ACCEPTED'
       - name: Confirm exact binding and disabled diagnostic after deployment
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -333,18 +351,20 @@ jobs:
               "diagnostic_disabled":True,"secret_reference_preserved":True,
               "full_model_text_exported":False,"private_input_used":False,
               "production_admitted":False}
-          Path(os.environ["GITHUB_WORKSPACE"],"nvidia-j11-v2-source-release-version.json").write_text(
+          Path(os.environ["RUNNER_TEMP"],"nvidia-j11-v2-private-control-proof.json").write_text(
               json.dumps(proof,sort_keys=True)+"\n",encoding="utf-8")
-          print('NVIDIA_BOUND_WORKER_ACTIVE_DEPLOYMENT=VERIFIED')
-          print('NVIDIA_BOUND_WORKER_VERSION_ID='+version_id)
+          print('DEPLOY_TOOL_AND_ACTIVE_CONTROL_VERSION_MATCH=YES')
           PY
       - name: Verify that the exact deployed version inherited original ingress and store
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         working-directory: cloudflare/shared-nvidia-inference
         shell: bash
         run: |
           set -euo pipefail
           guard="$GITHUB_WORKSPACE/j11-controller-gate/experiments/agent-fabric-j11/v1/nvidia_worker_readback.py"
-          proof="$GITHUB_WORKSPACE/nvidia-j11-v2-source-release-version.json"
+          proof="$RUNNER_TEMP/nvidia-j11-v2-private-control-proof.json"
           v=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version_id"])' "$proof")
           d=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["deployment_id"])' "$proof")
           if ! python3 -B "$guard" --expected-version "$v" --expected-deployment "$d" \
@@ -352,11 +372,42 @@ jobs:
             echo 'POSTWRITE_STATE_UNVERIFIED_DO_NOT_REPLAY'
             exit 1
           fi
-      - name: Publish only bounded synthetic-release version identity
+      - name: Emit only final redacted source-release status
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          temp=Path(os.environ["RUNNER_TEMP"])
+          proof=json.loads((temp/"nvidia-j11-v2-private-control-proof.json").read_text(encoding="utf-8"))
+          final=json.loads((temp/"nvidia-after.json").read_text(encoding="utf-8"))
+          if (final.get("status")!="ACTIVE_VERSION_METADATA_VERIFIED" or
+              final.get("diagnostic_disabled") is not True or
+              final.get("workers_dev_disabled") is not True or
+              final.get("previews_disabled") is not True or
+              proof.get("version_id")!=final.get("active_version_id") or
+              proof.get("deployment_id")!=final.get("deployment_id") or
+              proof.get("run_id")!=os.environ["GITHUB_RUN_ID"] or
+              proof.get("controller_sha")!=os.environ["GITHUB_SHA"]):
+              raise SystemExit("FINAL_CONTROL_READBACK_MISMATCH_NO_REPLAY")
+          out={
+              "schema":"commandcenter.nvidia_j11_redacted_source_release.v1",
+              "controller_sha":os.environ["GITHUB_SHA"],
+              "reviewed_source_sha":"e954bf5964a7d7d25888881d4894ce25400bf1ac",
+              "status":"FINAL_ACTIVE_SOURCE_RELEASE_VERIFIED",
+              "production_admitted":False,"nvidia_provider_calls":0,
+              "active_version_identity_private":True,
+          }
+          Path("nvidia-j11-v2-source-release-status.json").write_text(
+              json.dumps(out,sort_keys=True)+"\n",encoding="utf-8")
+          print("FINAL_ACTIVE_SOURCE_RELEASE_VERIFIED")
+          PY
+      - name: Publish redacted status only
         uses: actions/upload-artifact@v4
         with:
-          name: nvidia-j11-v2-reviewed-source-release-version
-          path: nvidia-j11-v2-source-release-version.json
+          name: nvidia-j11-v2-reviewed-source-release-status
+          path: nvidia-j11-v2-source-release-status.json
           retention-days: 14
           if-no-files-found: error
       - name: Remove the ephemeral bound config and provider response summaries
@@ -365,4 +416,5 @@ jobs:
         run: |
           rm -f -- "$GITHUB_WORKSPACE/cloudflare/shared-nvidia-inference/wrangler.bound.jsonc" \
             "$RUNNER_TEMP/nvidia-before.json" "$RUNNER_TEMP/nvidia-just-before.json" \
-            "$RUNNER_TEMP/nvidia-after.json" "$RUNNER_TEMP/nvidia-bound-redeploy.log"
+            "$RUNNER_TEMP/nvidia-after.json" "$RUNNER_TEMP/nvidia-bound-redeploy.log" \
+            "$RUNNER_TEMP/nvidia-j11-v2-private-control-proof.json"
