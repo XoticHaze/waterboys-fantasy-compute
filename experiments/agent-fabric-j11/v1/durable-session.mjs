@@ -48,10 +48,25 @@ async function readExact(f,identity,store){
  verifyCheckpoint(f,raw.document,identity);
  return raw;
 }
-async function persist(f,identity,store,before,document){
+async function persist(f,identity,store,before,document,{recoverTerminalAck=false}={}){
  verifyCheckpoint(f,document,identity);
  let result;
- try{result=await store.compareAndSet(before.blob_sha,document);}catch{return {status:"indeterminate_reconcile",dispatch:false};}
+ // Keep expected contents detached from transport serialization/mutation.
+ try{result=await store.compareAndSet(before.blob_sha,clone(document));}catch{
+   // A throw can arrive after the owner stored this exact transition. Only
+   // an already-dispatched terminal write may be reconciled, by one read;
+   // a lost reservation acknowledgement must never authorize dispatch.
+   if(recoverTerminalAck){
+     try{
+       const read=await readExact(f,identity,store);
+       if(read.blob_sha!==before.blob_sha&&SHA.test(read.commit_sha||"")&&
+          read.parent_blob_sha===before.blob_sha&&eq(read.document,document))
+         return {status:"written",blob_sha:read.blob_sha,commit_sha:read.commit_sha,
+           dispatch:false,checkpoint_write_reconciled:true};
+     }catch{/* no proof; never repeat the write */}
+   }
+   return {status:"indeterminate_reconcile",dispatch:false};
+ }
  if(result?.status==="conflict")return {status:"revision_conflict",dispatch:false};
  if(result?.status!=="written"||!SHA.test(result.blob_sha)||!SHA.test(result.commit_sha))return {status:"indeterminate_reconcile",dispatch:false};
  let read;
@@ -114,7 +129,7 @@ export async function commitTurn({f,identity,store,attempt,action,now}){
  if(pending?.id===attempt&&Number.isSafeInteger(now)&&now>=pending.expires)
    return reconcileExpired({f,identity,store,before});
  const state=acceptTurn(f,before.document.state,attempt,action,now);
- const saved=await persist(f,identity,store,before,{...before.document,state});
+ const saved=await persist(f,identity,store,before,{...before.document,state},{recoverTerminalAck:true});
  return {...saved,summary:saved.status==="written"?report(state):null};
 }
 export async function observeSession({f,identity,store,now}){
@@ -139,7 +154,7 @@ export async function holdProviderTurn({f,identity,store,attempt,reason,now}){
  const next=clone(s),pending=next.pending;
  next.pending=null;next.stopped=true;next.revision++;
  next.events.push({type:'PROVIDER_HELD',attempt,task:pending.task,reason});
- const saved=await persist(f,identity,store,before,{...before.document,state:next});
+ const saved=await persist(f,identity,store,before,{...before.document,state:next},{recoverTerminalAck:true});
  if(saved.status!=='written')return {...saved,status:'hold_commit_indeterminate',dispatch:false};
  return {...saved,status:'provider_held',reason,dispatch:false,model_work_accepted:false};
 }

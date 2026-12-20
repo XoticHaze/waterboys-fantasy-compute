@@ -152,11 +152,17 @@ export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
       attempt:reserve.request.attempt,accepted_tasks:null,
       checkpoint_blob_sha:saved?hold.blob_sha:null,
       checkpoint_commit_sha:saved?hold.commit_sha:null,
+      ...(saved&&hold.checkpoint_write_reconciled===true?{checkpoint_write_reconciled:true}:{}),
       receipt:null,stop_this_pass:true};
   }
   const action=reply.status==='candidate_unexecuted'?reply.action:{kind:'yield'};
-  const committed=await commitTurn({f,identity,store,attempt:reserve.request.attempt,
-     action,now:finished});
+  let committed;
+  try{committed=await commitTurn({f,identity,store,attempt:reserve.request.attempt,
+     action,now:finished});}
+  catch{return {schema:'agent-fabric.j11.turn_outcome.v1',
+     status:'commit_indeterminate_reconcile',dispatch:false,provider_calls:1,
+     attempt:reserve.request.attempt,task_id:selector.task_id,accepted_tasks:null,
+     receipt:null,stop_this_pass:true};}
   const pass=committed?.status==='written';
   const reconciled=committed?.status==='expired_attempt_reconciled';
   return {schema:'agent-fabric.j11.turn_outcome.v1',
@@ -167,10 +173,12 @@ export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
     accepted_tasks:pass?committed.summary?.accepted:null,
     checkpoint_blob_sha:pass||reconciled?committed.blob_sha:null,
     checkpoint_commit_sha:pass||reconciled?committed.commit_sha:null,
+    ...(!pass?{stop_this_pass:true}:{}),
     receipt:pass?{model:FIXED_MODEL,task_id:selector.task_id,
        provider_status:reply.status,http_status:reply.http_status,
        prompt_tokens:reply.prompt_tokens,completion_tokens:reply.completion_tokens,
        elapsed_ms:reply.elapsed_ms,provider_attempt_upper_bound:1,
        checkpoint_blob_sha:committed.blob_sha,checkpoint_commit_sha:committed.commit_sha,
+       ...(committed.checkpoint_write_reconciled===true?{checkpoint_write_reconciled:true}:{}),
        private_input_used:false,production_admitted:false}:null};
 }

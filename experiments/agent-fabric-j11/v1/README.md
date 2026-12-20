@@ -42,3 +42,19 @@ recorded via the existing CAS without a second reservation or budget refund.
 It does not replace the Service Binding's independently enforced one-use permit
 or make an external request and Git reservation atomic. An unverified clock,
 provider crossing, or unrelated CAS response is not a completion.
+
+## Lost checkpoint acknowledgement after one dispatched fictional turn
+
+The existing checkpoint adapter can reconcile a lost acknowledgement after a
+terminal result or definite provider hold. It performs one independent fixed-path
+read only and requires the exact expected checkpoint plus the trusted readback's
+`commit_sha` and `parent_blob_sha` matching the previous checkpoint blob. A host
+that does not supply those independently observed metadata stays indeterminate.
+An explicit conflict, stale or mismatched contents, missing commit metadata,
+or changed predecessor never counts as a confirmed write. No reservation write,
+new inference request, CAS retry, admission change or budget refund is allowed.
+A thrown post-provider checkpoint callback returns a typed stop/reconcile receipt.
+`checkpoint_write_reconciled` describes an observed durable write, not a second
+turn, provider permission or successful task. The fault-injection regression uses
+actual local atomic replacement around public fictional data, not Cloudflare,
+NVIDIA inference, GitHub live execution or a scheduled production worker.
