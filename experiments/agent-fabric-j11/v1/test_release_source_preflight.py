@@ -2,9 +2,16 @@
 Never executes its embedded Cloudflare calls or deploys a Worker.
 """
 import ast
+import base64
+import io
+import json
+import os
 import pathlib
 import re
 import unittest
+from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from unittest.mock import patch
 
 ROOT=pathlib.Path(__file__).resolve().parents[3]
 WORKFLOW=ROOT/".github/workflows/nvidia-j11-v2-bound-source-release-r1.yml"
@@ -90,5 +97,83 @@ class ExactJ11OwnerReleasePreflight(unittest.TestCase):
         self.assertIn("J11_PROVIDER_INFERENCE=NOT_ADMITTED",self.text)
         self.assertIn("NVIDIA_PROVIDER_CALLS=0",self.text)
         self.assertIn("preserve_CC_NVIDIA_DIAGNOSTIC_ENABLED",self.text)
+
+
+class ReleaseTransition(unittest.TestCase):
+    def run_manifest_step(self, outcome="admitted", attempt="1"):
+        parent, head = "a"*40, "b"*40
+        deployment = "00000000-0000-4000-8000-000000000001"
+        fields = {
+            "reviewed_public_source_sha": SOURCE, "reviewed_public_source_ci_run": CI,
+            "expected_predecessor_version_id": PREDECESSOR,
+            "expected_predecessor_deployment_id": deployment,
+            "approval_scope": "existing_private_j11_v2_fixed_source_release_only",
+            "existing_worker": "cc-shared-nvidia-inference",
+            "preserve_bound_NVIDIA_API_KEY_secrets_store_reference": "true",
+            "preserve_CC_NVIDIA_DIAGNOSTIC_ENABLED": "0",
+            "workers_dev": "false", "preview_urls": "false",
+            "private_user_data_or_model_response_export": "false",
+            "no_broker_device_root_customer_actions": "true",
+        }
+        if outcome == "no_exact_deployment":
+            del fields["expected_predecessor_deployment_id"]
+        raw = "\n".join(k+"="+v for k,v in fields.items()).encode()
+        seen = []
+
+        def fake(req, timeout):
+            seen.append(req.full_url)
+            if req.full_url.endswith("?ref="+parent):
+                if outcome == "previous_exists":
+                    return io.BytesIO(b'{}')
+                status = 403 if outcome == "previous_forbidden" else 404
+                raise HTTPError(req.full_url,status,"redacted",None,None)
+            if req.full_url.endswith("?ref="+head):
+                return io.BytesIO(json.dumps({"content":base64.b64encode(raw).decode()}).encode())
+            self.assertNotIn("Authorization", req.headers)
+            return io.BytesIO(json.dumps({
+                "id": int(CI), "head_sha": SOURCE, "status": "completed",
+                "conclusion": "success", "event": "push",
+                "path": ".github/workflows/nvidia-j11-private-source-contract.yml",
+                "repository": {"full_name": "XoticHaze/research-compute-public-"},
+            }).encode())
+
+        with TemporaryDirectory() as d:
+            event = pathlib.Path(d,"event")
+            env = pathlib.Path(d,"env")
+            event.write_text(json.dumps({
+                "ref": "refs/heads/main", "after": head, "before": parent,
+                "forced": outcome == "forced", "commits": [{"id": head}],
+            }))
+            expected = {
+                "forced": "NOT_EXACT_ORDINARY_MAIN_PUSH",
+                "previous_exists": "RELEASE_MARKER_PREVIOUSLY_PRESENT",
+                "previous_forbidden": "RELEASE_MARKER_PREVIOUS_TREE_UNVERIFIED",
+                "no_exact_deployment": "EXACT_REVIEWED_PROVIDER_DEPLOYMENT_ID_REQUIRED",
+            }.get(outcome)
+            if attempt != "1":
+                expected = "RELEASE_MARKER_REPLAY_DENIED"
+            with patch.dict(os.environ, {"GITHUB_SHA": head, "GITHUB_RUN_ATTEMPT": attempt,
+                    "GITHUB_EVENT_PATH": str(event), "GITHUB_ENV": str(env),
+                    "GITHUB_API_READ_TOKEN": "mock-read-token"}, clear=True), patch(
+                        "urllib.request.urlopen", side_effect=fake):
+                script = scripts(WORKFLOW.read_text())[0]
+                if expected:
+                    with self.assertRaisesRegex(SystemExit, expected):
+                        exec(script,{})
+                    self.assertFalse(env.exists())
+                else:
+                    exec(script,{})
+                    self.assertEqual(env.read_text(),"J11_REVIEWED_PREDECESSOR_DEPLOYMENT="+deployment+"\n")
+            return seen
+
+    def test_first_push_with_verified_before_after_requires_no_commit_file_list(self):
+        self.assertEqual(len(self.run_manifest_step()),3)
+
+    def test_replay_and_unverified_previous_tree_hold_before_provider_work(self):
+        self.assertEqual(self.run_manifest_step(attempt="2"),[])
+        for kind, count in (("forced",0),("previous_exists",1),("previous_forbidden",1),
+                            ("no_exact_deployment",2)):
+            with self.subTest(kind=kind):
+                self.assertEqual(len(self.run_manifest_step(kind)),count)
 
 if __name__=="__main__": unittest.main()
