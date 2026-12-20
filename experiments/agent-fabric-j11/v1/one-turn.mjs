@@ -128,26 +128,29 @@ export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
         status:'provider_hold_indeterminate_reconcile',dispatch:false,provider_calls:1,
         attempt:reserve.request.attempt,accepted_tasks:null,receipt:null,stop_this_pass:true};}
     }
+    const reconciled=hold?.status==='expired_attempt_reconciled';
+    const saved=hold?.status==='provider_held'||reconciled;
     return {schema:'agent-fabric.j11.turn_outcome.v1',
-      status:hold?.status==='provider_held'?'provider_held':reply.status,
+      status:saved||hold?.expired_result===true?hold.status:reply.status,
       provider_status:reply.status,dispatch:false,provider_calls:1,
       attempt:reserve.request.attempt,accepted_tasks:null,
-      checkpoint_blob_sha:hold?.status==='provider_held'?hold.blob_sha:null,
-      checkpoint_commit_sha:hold?.status==='provider_held'?hold.commit_sha:null,
+      checkpoint_blob_sha:saved?hold.blob_sha:null,
+      checkpoint_commit_sha:saved?hold.commit_sha:null,
       receipt:null,stop_this_pass:true};
   }
   const action=reply.status==='candidate_unexecuted'?reply.action:{kind:'yield'};
   const committed=await commitTurn({f,identity,store,attempt:reserve.request.attempt,
      action,now:finished});
   const pass=committed?.status==='written';
+  const reconciled=committed?.status==='expired_attempt_reconciled';
   return {schema:'agent-fabric.j11.turn_outcome.v1',
     status:pass?'checkpoint_committed':committed?.status||'commit_indeterminate',
     dispatch:false,provider_calls:reply.provider_attempt_upper_bound,
     task_id:selector.task_id,attempt:reserve.request.attempt,
     provider_status:reply.status,model:FIXED_MODEL,
     accepted_tasks:pass?committed.summary?.accepted:null,
-    checkpoint_blob_sha:pass?committed.blob_sha:null,
-    checkpoint_commit_sha:pass?committed.commit_sha:null,
+    checkpoint_blob_sha:pass||reconciled?committed.blob_sha:null,
+    checkpoint_commit_sha:pass||reconciled?committed.commit_sha:null,
     receipt:pass?{model:FIXED_MODEL,task_id:selector.task_id,
        provider_status:reply.status,http_status:reply.http_status,
        prompt_tokens:reply.prompt_tokens,completion_tokens:reply.completion_tokens,

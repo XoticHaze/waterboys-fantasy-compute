@@ -73,10 +73,22 @@ export async function reserveTurn({f,identity,store,now,leaseSeconds=90,admissio
  if(saved.status!=="written"||!next.request)return saved;
  return {...saved,status:"reserved",dispatch:true,request:next.request};
 }
+// Reconcile only the still-current expired attempt. Do not reserve another
+// turn, refund its budget, apply the late result, or overwrite a race winner.
+async function reconcileExpired({f,identity,store,before}){
+ const state=clone(before.document.state),pending=state.pending;
+ state.pending=null;state.revision++;
+ state.events.push({type:'UNCERTAIN_ATTEMPT',attempt:pending.id,task:pending.task});
+ const saved=await persist(f,identity,store,before,{...before.document,state});
+ return {...saved,status:saved.status==='written'?'expired_attempt_reconciled':saved.status};
+}
 export async function commitTurn({f,identity,store,attempt,action,now}){
  const before=await readExact(f,identity,store);
  const prior=before.document.state.events.find(e=>e.attempt===attempt&&e.type!=="RESERVED");
  if(prior)return {status:"already_terminal",dispatch:false,event:clone(prior)};
+ const pending=before.document.state.pending;
+ if(pending?.id===attempt&&Number.isSafeInteger(now)&&now>=pending.expires)
+   return reconcileExpired({f,identity,store,before});
  const state=acceptTurn(f,before.document.state,attempt,action,now);
  const saved=await persist(f,identity,store,before,{...before.document,state});
  return {...saved,summary:saved.status==="written"?report(state):null};
@@ -96,9 +108,10 @@ export async function holdProviderTurn({f,identity,store,attempt,reason,now}){
       Number.isSafeInteger(now),'provider_hold_shape');
  const before=await readExact(f,identity,store);
  const s=before.document.state;
- need(s.pending?.id===attempt&&now<s.pending.expires&&
+ need(s.pending?.id===attempt&&
       s.events.some(e=>e.type==='RESERVED'&&e.attempt===attempt),
       'provider_hold_requires_current_reservation');
+ if(now>=s.pending.expires)return {...await reconcileExpired({f,identity,store,before}),expired_result:true};
  const next=clone(s),pending=next.pending;
  next.pending=null;next.stopped=true;next.revision++;
  next.events.push({type:'PROVIDER_HELD',attempt,task:pending.task,reason});
