@@ -77,7 +77,8 @@ export function admitProviderReply(reply,selector,fixture){
   return reply;
 }
 export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
-   routeAdmitted,budgetAdmitted,serviceTurn,reserveTurn,commitTurn,holdProviderTurn=null,postTurnNow}){
+   routeAdmitted,budgetAdmitted,serviceTurn,reserveTurn,commitTurn,holdProviderTurn=null,
+   confirmDispatch,preDispatchNow,postTurnNow}){
   need(Number.isSafeInteger(now)&&typeof routeAdmitted==='function'&&
     typeof budgetAdmitted==='function'&&typeof serviceTurn==='function'&&
     typeof reserveTurn==='function'&&typeof commitTurn==='function'&&
@@ -96,6 +97,21 @@ export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
     return {schema:'agent-fabric.j11.turn_outcome.v1',status:budgetHeld?'account_budget_held':reserve?.status||'not_reserved',
       dispatch:false,provider_calls:0,accepted_tasks:null,receipt:null};
   const selector=candidateSelector(f,identity,reserve);
+  let current;
+  try{
+    current=await confirmDispatch({f,identity,store,
+      attempt:reserve.request.attempt,task:selector.task_id,reservationBlob:reserve.blob_sha,
+      notBefore:now,readNow:preDispatchNow});
+  }catch{current=null;}
+  if(current?.status!=='ready'||current.dispatch!==true||
+     current.attempt!==reserve.request.attempt||!Number.isSafeInteger(current.now)||current.now<now){
+    const allowed=['pre_dispatch_expired_reconciled','pre_dispatch_reservation_changed'];
+    const status=allowed.includes(current?.status)?current.status:'pre_dispatch_indeterminate_reconcile';
+    return {schema:'agent-fabric.j11.turn_outcome.v1',status,dispatch:false,provider_calls:0,
+      attempt:reserve.request.attempt,accepted_tasks:null,receipt:null,stop_this_pass:true,
+      checkpoint_blob_sha:status==='pre_dispatch_expired_reconciled'?current.blob_sha:null,
+      checkpoint_commit_sha:status==='pre_dispatch_expired_reconciled'?current.commit_sha:null};
+  }
   // The durable CAS reservation is independently read back before invoking
   // Service Binding. A transport exception is INDETERMINATE: do not commit a
   // fabricated YIELD or retry same attempt. Preserve lease for reconciliation.
@@ -110,7 +126,7 @@ export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
   // now+1 would silently accept expired leases during slow/uncertain calls.
   let finished;
   try{finished=await postTurnNow(identity);}catch{finished=null;}
-  if(!Number.isSafeInteger(finished)||finished<=now)return {
+  if(!Number.isSafeInteger(finished)||(finished<=now||finished<current.now))return {
     schema:'agent-fabric.j11.turn_outcome.v1',status:'post_turn_clock_unavailable_reconcile',
     dispatch:false,provider_calls:null,attempt:reserve.request.attempt,
     accepted_tasks:null,receipt:null,stop_this_pass:true};

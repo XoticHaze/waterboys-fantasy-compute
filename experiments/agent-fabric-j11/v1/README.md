@@ -30,3 +30,15 @@ Source: https://docs.api.nvidia.com/nim/reference/poolside-laguna-xs-2-1 and htt
 **Trial-use boundary:** NVIDIA explains that hosted API trial access is for evaluation/development and not for production operation. The Laguna model's potentially permissive *model license* is not authorization to run the *NVIDIA-hosted trial service* in production. All J11 tasks here remain fictional, bounded, non-production and with no real role admission. Future operational NVIDIA agents require separately verified hosting/license/subscription terms and explicit protected deployment admission. Source: https://forums.developer.nvidia.com/t/request-more-4-000-credits-option-on-build-nvidia-com/344567/4 .
 
 **Release candidate (never a grant):** Isolated public Worker candidate `XoticHaze/research-compute-public-@e954bf5964a7d7d25888881d4894ce25400bf1ac` is exactly one commit over prior V2 source `7ff97c4982b32cf08900dea000dd269a1f9d8ff1`; it excludes unrelated visual-fixture source, and passed 155 existing tests plus 20 J11 tests in public no-provider run 46143876262. This controller branch carries `.github/workflows/nvidia-j11-v2-bound-source-release-r1.yml` for separately reviewed, exact-manifest promotion only. No trigger has been created, diagnostics stay OFF and original V2 continues serving until an authenticated, version-matched release is independently accepted.
+
+## Dispatch fence after durable reservation
+
+A lease can expire while route/budget checks or the independent checkpoint readback
+are in flight. The host must wire `confirmDispatch` from `durable-session.mjs`
+and a fresh trusted `preDispatchNow` to `runOneTurn`. This samples the clock
+after rereading the same reservation blob and stops before calling the provider
+if the reservation changed, expired, or cannot be verified. Expiration is
+recorded via the existing CAS without a second reservation or budget refund.
+It does not replace the Service Binding's independently enforced one-use permit
+or make an external request and Git reservation atomic. An unverified clock,
+provider crossing, or unrelated CAS response is not a completion.

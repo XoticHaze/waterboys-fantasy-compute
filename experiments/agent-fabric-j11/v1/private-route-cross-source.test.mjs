@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {makeCheckpoint,reserveTurn,commitTurn,holdProviderTurn,observeSession} from './durable-session.mjs';
+import {makeCheckpoint,reserveTurn,commitTurn,holdProviderTurn,observeSession,confirmDispatch} from './durable-session.mjs';
 import {runOneTurn,FIXTURE_BLOB} from './one-turn.mjs';
 import {createJ11Caller} from '../../../j11-worker-source/cloudflare/shared-nvidia-inference/local-probe/src/j11_caller.js';
 import {handleJ11PrivateRoute} from '../../../j11-worker-source/cloudflare/shared-nvidia-inference/src/j11_private_route.js';
@@ -44,7 +44,7 @@ function harness({budget=true,providerStatus=200}={}){
    const response=await caller.fetch(request,local);
    return response.json();
  };
- const args={f:fixture,identity,store:{},now:1001,postTurnNow:async()=>1002,
+ const args={f:fixture,identity,store:{},now:1001,preDispatchNow:async()=>1001,confirmDispatch:async x=>x.store?.read?confirmDispatch(x):({status:'ready',dispatch:true,attempt:x.attempt,now:await x.readNow()}),postTurnNow:async()=>1002,
    routeAdmitted:async()=>true,budgetAdmitted:async()=>budget,
    reserveTurn:async ({admission})=>await admission()?reserved:{status:'route_held',dispatch:false},
    commitTurn:async ({action})=>{commits++;assert.deepEqual(action,{kind:'read',route:'mailbox'});
@@ -100,7 +100,7 @@ function realCASArgs({providerStatus=200}={}){
  const mocked=harness({providerStatus});
  const store=casStore(makeCheckpoint(cFixture,cIdentity,1000));
  return {mocked,store,args:{...mocked.args,f:cFixture,identity:cIdentity,store,
-   now:1001,postTurnNow:async()=>1002,
+   now:1001,preDispatchNow:async()=>1001,confirmDispatch:async x=>x.store?.read?confirmDispatch(x):({status:'ready',dispatch:true,attempt:x.attempt,now:await x.readNow()}),postTurnNow:async()=>1002,
    reserveTurn,commitTurn,holdProviderTurn,
    budgetAdmitted:async()=>true,routeAdmitted:async()=>true}};
 }

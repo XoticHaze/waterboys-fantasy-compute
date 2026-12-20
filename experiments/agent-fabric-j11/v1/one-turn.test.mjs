@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {FIXTURE_BLOB,FIXED_MODEL,runOneTurn,candidateSelector,admitProviderReply} from './one-turn.mjs';
 const f={schema:'agent-fabric.j11.public-fictional.v1',tasks:[{id:'A',goal:'fictional goal',routes:[{id:'mailbox',record:{id:'A-new'}}]}]};
 const identity={mission_id:'test-j11',fixture_blob:FIXTURE_BLOB};
-const reserved={status:'reserved',dispatch:true,request:{attempt:'test-j11:1',task:'A',goal:'fictional goal',observations:[]}};
+const reserved={status:'reserved',dispatch:true,blob_sha:'a'.repeat(40),request:{attempt:'test-j11:1',task:'A',goal:'fictional goal',observations:[]}};
 const good=(action={kind:'read',route:'mailbox'},status='candidate_unexecuted')=>({schema:'commandcenter.nvidia.j11_candidate_turn.v1',fixture_blob:FIXTURE_BLOB,task_id:'A',observed_routes:[],model:FIXED_MODEL,status,http_status:status==='rate_limited'?429:status==='provider_unavailable'?403:status==='transport_or_decode_failure'?null:200,provider_attempt_upper_bound:1,prompt_tokens:100,completion_tokens:8,elapsed_ms:110,action,private_input_used:false,model_action_executed:false,production_admitted:false});
 const record={calls:[],fake:{}};
 function makeEnv({route=true,budget=true,reserve=reserved,reply=good(),throwService=false,commit='written'}={}){
   const events=[];
-  const args={f,identity,now:1001,store:{},postTurnNow:async()=>1002,routeAdmitted:async()=>{events.push('route');return route},
+  const args={f,identity,now:1001,store:{},preDispatchNow:async()=>1001,confirmDispatch:async t=>({status:'ready',dispatch:true,attempt:t.attempt,now:await t.readNow()}),postTurnNow:async()=>1002,routeAdmitted:async()=>{events.push('route');return route},
     budgetAdmitted:async x=>{events.push('budget');assert.equal(x.max_calls,1);assert.equal(x.free_only,true);return budget},
     reserveTurn:async x=>{events.push('reserve');const allow=await x.admission();if(!allow)return {status:'route_held',dispatch:false};events.push('persist');return reserve},
     serviceTurn:async x=>{events.push('provider');assert.equal(x.selector.task_id,'A');if(throwService)throw Error('timeout');return reply},

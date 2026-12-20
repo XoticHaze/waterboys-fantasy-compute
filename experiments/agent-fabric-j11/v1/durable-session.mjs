@@ -82,6 +82,30 @@ async function reconcileExpired({f,identity,store,before}){
  const saved=await persist(f,identity,store,before,{...before.document,state});
  return {...saved,status:saved.status==='written'?'expired_attempt_reconciled':saved.status};
 }
+// This is a last read/clock fence, not a provider-side transaction. Production
+// must still enforce its existing same-attempt one-use permit at the binding.
+export async function confirmDispatch({f,identity,store,attempt,task,reservationBlob,notBefore,readNow}){
+ const fail={status:'pre_dispatch_indeterminate_reconcile',dispatch:false};
+ if(typeof attempt!=='string'||typeof task!=='string'||!SHA.test(reservationBlob||'')||
+    !Number.isSafeInteger(notBefore)||typeof readNow!=='function')return fail;
+ let before,now;
+ try{
+   before=await readExact(f,identity,store);
+   const pending=before.document.state.pending;
+   if(before.blob_sha!==reservationBlob||pending?.id!==attempt||pending.task!==task||
+      before.document.state.stopped)return {status:'pre_dispatch_reservation_changed',dispatch:false};
+   // Independent readback itself can consume the remaining lease. Sample the
+   // trusted clock only after it completes. No clock from candidate/response.
+   now=await readNow(identity);
+   if(!Number.isSafeInteger(now)||now<notBefore)return fail;
+   if(now>=pending.expires){
+     const saved=await reconcileExpired({f,identity,store,before});
+     return saved.status==='expired_attempt_reconciled'?
+       {...saved,status:'pre_dispatch_expired_reconciled'}:fail;
+   }
+ }catch{return fail;}
+ return {status:'ready',now,attempt,dispatch:true};
+}
 export async function commitTurn({f,identity,store,attempt,action,now}){
  const before=await readExact(f,identity,store);
  const prior=before.document.state.events.find(e=>e.attempt===attempt&&e.type!=="RESERVED");

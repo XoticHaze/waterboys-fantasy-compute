@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runOneTurn,FIXTURE_BLOB,FIXED_MODEL} from './one-turn.mjs';
-import {makeCheckpoint,reserveTurn,commitTurn,holdProviderTurn} from './durable-session.mjs';
+import {makeCheckpoint,reserveTurn,commitTurn,holdProviderTurn,confirmDispatch} from './durable-session.mjs';
 const f=JSON.parse(readFileSync(new URL('./fixture.json',import.meta.url)));
 const identity={mission_id:'fictional-expiry',fixture_blob:FIXTURE_BLOB,controller_blob:'b'.repeat(40),deadline:1500,max_attempts:8};
 const hash=d=>{const b=Buffer.from(JSON.stringify(d));return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
@@ -16,7 +16,7 @@ function harness({finished=1004,rateLimit=false,conflict=false}={}){
   }};
  return {store,calls:()=>calls,invoke:()=>runOneTurn({f,identity,store,now:1001,leaseSeconds:3,
    reserveTurn,commitTurn,holdProviderTurn,routeAdmitted:async()=>true,budgetAdmitted:async()=>true,
-   postTurnNow:async()=>finished,serviceTurn:async({selector})=>{
+   confirmDispatch,preDispatchNow:async()=>1002,postTurnNow:async()=>finished,serviceTurn:async({selector})=>{
     calls++;return {schema:'commandcenter.nvidia.j11_candidate_turn.v1',...selector,model:FIXED_MODEL,
      status:rateLimit?'rate_limited':'candidate_unexecuted',http_status:rateLimit?429:200,
      action:rateLimit?null:{kind:'yield'},private_input_used:false,model_action_executed:false,
