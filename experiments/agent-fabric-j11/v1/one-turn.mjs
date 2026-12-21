@@ -159,7 +159,12 @@ export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
       checkpoint_blob_sha:saved?hold.blob_sha:null,
       checkpoint_commit_sha:saved?hold.commit_sha:null,
       ...(saved&&hold.checkpoint_write_reconciled===true?{checkpoint_write_reconciled:true}:{}),
-      receipt:null,stop_this_pass:true};
+      // Preserve bounded evidence from the already authenticated reply even when the provider held the turn.
+      // No response text, exact provider body, secret, or retry is introduced.
+      receipt:{model:FIXED_MODEL,task_id:selector.task_id,provider_status:reply.status,
+        http_status:reply.http_status,prompt_tokens:reply.prompt_tokens,completion_tokens:reply.completion_tokens,
+        elapsed_ms:reply.elapsed_ms,provider_attempt_upper_bound:1,
+        private_input_used:false,production_admitted:false},stop_this_pass:true};
   }
   const action=reply.status==='candidate_unexecuted'?reply.action:{kind:'yield'};
   let committed;
