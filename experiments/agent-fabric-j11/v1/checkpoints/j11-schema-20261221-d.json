@@ -10,15 +10,11 @@
   "state": {
     "schema": "agent-fabric.j11.checkpoint.v1",
     "session_id": "j11-schema-20261221-d",
-    "revision": 21,
+    "revision": 22,
     "deadline": 1797830408,
     "max_attempts": 11,
     "reserved": 11,
-    "pending": {
-      "id": "j11-schema-20261221-d:11",
-      "task": "D",
-      "expires": 1797829606
-    },
+    "pending": null,
     "stopped": false,
     "events": [
       {
@@ -133,6 +129,11 @@
         "type": "RESERVED",
         "attempt": "j11-schema-20261221-d:11",
         "task": "D"
+      },
+      {
+        "type": "ACCEPTED",
+        "attempt": "j11-schema-20261221-d:11",
+        "task": "D"
       }
     ],
     "tasks": [
@@ -216,7 +217,13 @@
             }
           }
         ],
-        "accepted": null
+        "accepted": {
+          "state": "stale_degraded",
+          "evidence": [
+            "D-old"
+          ],
+          "attempt": "j11-schema-20261221-d:11"
+        }
       },
       {
         "id": "E",
