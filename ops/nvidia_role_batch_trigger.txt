@@ -1,1 +1,1 @@
-batch=4
+auto
