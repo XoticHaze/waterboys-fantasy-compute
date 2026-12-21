@@ -15,7 +15,8 @@ export function makeCheckpoint(f,identity,now){
  return {schema:"agent-fabric.j11.durable_checkpoint.v1",identity:clone(identity),state:newSession(f,identity.mission_id,identity.max_attempts,identity.deadline)};
 }
 export function verifyCheckpoint(f,d,identity){
- need(keys(d,"schema,identity,state")&&d.schema==="agent-fabric.j11.durable_checkpoint.v1"&&eq(d.identity,identity),"checkpoint_identity");
+ need((keys(d,"schema,identity,state")||
+   (f.schema==="agent-fabric.j11.public-release-evidence.v1"&&keys(d,"schema,identity,state,provider_receipt")))&&d.schema==="agent-fabric.j11.durable_checkpoint.v1"&&eq(d.identity,identity),"checkpoint_identity");
  const s=d.state;
  need(s?.schema==="agent-fabric.j11.checkpoint.v1"&&s.session_id===identity.mission_id&&s.deadline===identity.deadline&&s.max_attempts===identity.max_attempts&&Number.isSafeInteger(s.revision)&&s.revision>=0&&Number.isSafeInteger(s.reserved)&&s.reserved>=0&&s.reserved<=s.max_attempts&&Array.isArray(s.tasks)&&Array.isArray(s.events)&&typeof s.stopped==="boolean","checkpoint_shape");
  need(s.tasks.length===f.tasks.length&&s.tasks.every((t,i)=>t.id===f.tasks[i].id&&Number.isSafeInteger(t.visits)&&t.visits>=0&&Array.isArray(t.observations)),"task_identity");

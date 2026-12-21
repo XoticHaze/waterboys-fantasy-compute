@@ -3,6 +3,8 @@
 // One retained reservation and at most one provider request; budget, route and
 // source/version identity must be admitted by an external trusted owner.
 export const FIXTURE_BLOB='a459d065e6188ea8b01ab1a5b2c721789587982d';
+export const RELEASE_EVIDENCE_BLOB='f85513330977851f7d199ede81a1d1640f13037d';
+const PROFILE=Object.freeze({'agent-fabric.j11.public-fictional.v1':FIXTURE_BLOB,'agent-fabric.j11.public-release-evidence.v1':RELEASE_EVIDENCE_BLOB});
 export const FIXED_MODEL='nvidia/nemotron-3.5-lightning-30b-a3b';
 const STATUS=new Set(['candidate_unexecuted','format_or_boundary_rejected',
   'rate_limited','provider_unavailable','transport_or_decode_failure']);
@@ -11,11 +13,11 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const integer=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;
 function need(v,m){if(!v)throw Error(m);}
 export function candidateSelector(f,identity,reserved){
-  need(f?.schema==='agent-fabric.j11.public-fictional.v1'&&identity?.fixture_blob===FIXTURE_BLOB,
+  need(Object.hasOwn(PROFILE,f?.schema)&&identity?.fixture_blob===PROFILE[f.schema],
     'untrusted_fixture_identity');
   need(reserved?.status==='reserved'&&reserved.dispatch===true&&
     typeof reserved.request?.attempt==='string'&&
-    /^[A-G]$/.test(reserved.request.task)&&
+    /^[A-H]$/.test(reserved.request.task)&&
     Array.isArray(reserved.request.observations), 'untrusted_reservation');
   const source=f.tasks?.find(t=>t.id===reserved.request.task);
   need(source&&source.goal===reserved.request.goal,
@@ -25,11 +27,11 @@ export function candidateSelector(f,identity,reserved){
     new Set(observedRoutes).size===observedRoutes.length &&
     observedRoutes.every(id=>source.routes.some(r=>r.id===id)),
     'observed_route_mismatch');
-  return {fixture_blob:FIXTURE_BLOB,task_id:source.id,observed_routes:observedRoutes};
+  return {fixture_blob:identity.fixture_blob,task_id:source.id,observed_routes:observedRoutes};
 }
 const APPROVED_STATES=new Set(['active','stale_degraded','guest_independent_rescue_active','unhealthy','unknown']);
 function verifyCandidateAction(action,selector,fixture){
-  const task=fixture?.schema==='agent-fabric.j11.public-fictional.v1'
+  const task=Object.hasOwn(PROFILE,fixture?.schema)&&PROFILE[fixture.schema]===selector.fixture_blob
     ?fixture.tasks?.find(t=>t.id===selector.task_id):null;
   need(task&&Array.isArray(task.routes),'candidate_fixture_missing');
   const fields=Object.keys(action).sort().join(',');
@@ -52,7 +54,7 @@ export function admitProviderReply(reply,selector,fixture){
   // fixed action. This consumer still validates exact provenance and safe flags.
   need(reply&&typeof reply==='object'&&!Array.isArray(reply)&&
     reply.schema==='commandcenter.nvidia.j11_candidate_turn.v1'&&
-    reply.fixture_blob===FIXTURE_BLOB&&reply.task_id===selector.task_id&&
+    reply.fixture_blob===selector.fixture_blob&&reply.task_id===selector.task_id&&
     eq(reply.observed_routes,selector.observed_routes)&&
     reply.model===FIXED_MODEL&&STATUS.has(reply.status)&&
     reply.private_input_used===false&&reply.model_action_executed===false&&
@@ -90,7 +92,7 @@ export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
     admission:async()=>{
       if(await routeAdmitted(identity,now)!==true)return false;
       if(await budgetAdmitted({mission_id:identity.mission_id,
-         task_fixture_blob:FIXTURE_BLOB,model:FIXED_MODEL,
+         task_fixture_blob:identity.fixture_blob,model:FIXED_MODEL,
          max_calls:1,max_completion_tokens:512,free_only:true})!==true){budgetHeld=true;return false;}
       return true;
     }});}catch{

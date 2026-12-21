@@ -1,0 +1,422 @@
+name: NVIDIA J11 Release-Evidence Guarded Source Release
+# Existing private Worker ONLY. J11-only typed evidence Service Binding source pinned to accepted V2.
+# Draft workflow is INERT until separately reviewed and exact one-use release trigger is merged.
+# Source deployment does NOT authorize any NVIDIA provider call or cost.
+# Strictly separate source release from later private Service Binding inference qualification.
+# The Store ID comes from authenticated Worker binding readback, never chat/CI logs.
+on:
+  push:
+    branches: [main]
+    paths: ['ops/nvidia_j11_release_evidence_source_trigger.txt']
+permissions:
+  contents: read
+concurrency:
+  group: cc-shared-nvidia-private-controlled-provider-test
+  cancel-in-progress: false
+jobs:
+  exact-target-bound-redeploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require exact separately reviewed feedback release request
+        env:
+          GITHUB_API_READ_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,re,base64,json
+          from urllib.error import HTTPError
+          from urllib.request import Request,urlopen
+          sha=os.environ.get("GITHUB_SHA","")
+          if not re.fullmatch(r"[a-f0-9]{40}",sha):
+              raise SystemExit("UNTRUSTED_CONTROLLER_REVISION")
+          path="ops/nvidia_j11_release_evidence_source_trigger.txt"
+          url="https://api.github.com/repos/XoticHaze/waterboys-fantasy-compute/contents/"+path+"?ref="+sha
+          token=os.environ.get("GITHUB_API_READ_TOKEN","")
+          if not isinstance(token,str) or len(token)<10:
+              raise SystemExit("RELEASE_READONLY_GITHUB_IDENTITY_MISSING")
+          if os.environ.get("GITHUB_RUN_ATTEMPT") != "1":
+              raise SystemExit("RELEASE_MARKER_REPLAY_DENIED")
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+              push=json.load(f)
+          before=push.get("before")
+          if (push.get("ref")!="refs/heads/main" or push.get("after")!=sha or
+              push.get("forced") is not False or not isinstance(before,str) or
+              not re.fullmatch(r"[a-f0-9]{40}",before) or before=="0"*40):
+              raise SystemExit("NOT_EXACT_ORDINARY_MAIN_PUSH")
+          # Actions push events intentionally omit per-commit file lists.
+          # Check the authenticated previous main tree as well; modifying an
+          # old marker, rescanning a run, or ambiguous event metadata is not new authority.
+          previous=Request(url.rsplit("=",1)[0]+"="+before,
+                           headers={"Accept":"application/vnd.github+json",
+                                    "Authorization":"Bearer "+token})
+          try:
+              with urlopen(previous,timeout=18):
+                  raise SystemExit("RELEASE_MARKER_PREVIOUSLY_PRESENT")
+          except HTTPError as exc:
+              if exc.code!=404:
+                  raise SystemExit("RELEASE_MARKER_PREVIOUS_TREE_UNVERIFIED") from None
+          req=Request(url,headers={"Accept":"application/vnd.github+json",
+              "User-Agent":"cc-nvidia-feedback-exact-deploy-preflight",
+              "Authorization":"Bearer "+token})
+          with urlopen(req,timeout=18) as response:
+              doc=json.load(response)
+          raw=base64.b64decode(doc.get("content",""),validate=False).decode("utf-8")
+          fields={}
+          for line in raw.splitlines():
+              if "=" not in line:continue
+              k,v=line.split("=",1)
+              if k in fields:raise SystemExit("DUPLICATED_RELEASE_REQUEST_FIELD")
+              fields[k]=v
+          expected={
+           "reviewed_public_source_sha":"f4af3574ae97c0646c57304ebd4b88e3b5d43f28",
+           "approval_scope":"existing_private_j11_release_evidence_source_only",
+           "existing_worker":"cc-shared-nvidia-inference",
+           "preserve_bound_NVIDIA_API_KEY_secrets_store_reference":"true",
+           "preserve_CC_NVIDIA_DIAGNOSTIC_ENABLED":"0",
+           "workers_dev":"false",
+           "preview_urls":"false",
+           "private_user_data_or_model_response_export":"false",
+           "no_broker_device_root_customer_actions":"true"
+          }
+          if any(fields.get(k)!=v for k,v in expected.items()):
+              raise SystemExit("J11_EXACT_SOURCE_RELEASE_REQUEST_NOT_ADMITTED")
+          if fields.get("previous_verified_j11_release_run")!="50732419410":
+              raise SystemExit("EXACT_PREVIOUS_SOURCE_RELEASE_RECEIPT_REQUIRED")
+          if {"expected_predecessor_version_id","expected_predecessor_deployment_id"}.intersection(fields):
+              raise SystemExit("PRIVATE_PROVIDER_IDENTITIES_MUST_NOT_ENTER_RELEASE_MARKER")
+          # Do not accept a trigger manifest's CI run ID on faith. Verify the
+          # actual independently published public-source workflow result.
+          ci_id=fields.get("reviewed_public_source_ci_run","")
+          if not re.fullmatch(r"[1-9][0-9]{1,18}",ci_id):
+              raise SystemExit("EXACT_PUBLIC_SOURCE_CI_RUN_REQUIRED")
+          ci_url="https://api.github.com/repos/XoticHaze/research-compute-public-/actions/runs/"+ci_id
+          # This workflow's contents:read GITHUB_TOKEN belongs to WaterBoys,
+          # not the separate public NVIDIA source repo's Actions permission.
+          # GitHub explicitly allows GET of public run metadata anonymously.
+          # Keep the scoped token only for this repository's trigger read.
+          ci_request=Request(ci_url,headers={"Accept":"application/vnd.github+json",
+              "User-Agent":"cc-j11-exact-public-source-run-attestor"})
+          with urlopen(ci_request,timeout=18) as ci_response:
+              ci_obs=json.load(ci_response)
+          if (ci_obs.get("id")!=int(ci_id) or
+              ci_obs.get("head_sha")!="f4af3574ae97c0646c57304ebd4b88e3b5d43f28" or
+              ci_obs.get("status")!="completed" or ci_obs.get("conclusion")!="success" or
+              ci_obs.get("event")!="push" or
+              ci_obs.get("head_branch")!="release/nvidia-j11-v2-isolated-20261128" or
+              ci_obs.get("path")!=".github/workflows/nvidia-j11-private-source-contract.yml" or
+              (ci_obs.get("repository") or {}).get("full_name")!="XoticHaze/research-compute-public-"):
+              raise SystemExit("J11_REVIEWED_PUBLIC_SOURCE_CI_NOT_ATTESTED")
+          print("J11_PUBLIC_SOURCE_CI_ATTESTATION=PASS")
+          print("EXACT_REVIEWED_J11_SOURCE_RELEASE_MANIFEST=PASS")
+          print("PRIVATE_INPUT_USED=false")
+          PY
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: XoticHaze/research-compute-public-
+          ref: f4af3574ae97c0646c57304ebd4b88e3b5d43f28
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Read the reviewed fixed-provider guard from this same triggering controller revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: j11-controller-gate
+          persist-credentials: false
+          sparse-checkout: experiments/agent-fabric-j11/v1/nvidia_worker_readback.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact admitted source commit and parent
+        working-directory: cloudflare/shared-nvidia-inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "f4af3574ae97c0646c57304ebd4b88e3b5d43f28"
+          test "$(git rev-parse HEAD^)" = "c2e097c295c61239819a07558dd80740a920ce20"
+          ! grep -q 'visual_fixture_runner\|nvidia-visual-fixture' src/index.js
+      - name: Prepare the pinned deployment CLI without provider credentials
+        working-directory: cloudflare/shared-nvidia-inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${CLOUDFLARE_API_TOKEN:-}" && test -z "${CLOUDFLARE_ACCOUNT_ID:-}"
+          npx --yes wrangler@4.151.3 --version
+      - name: Reconcile current active version, bindings, and disabled provider ingress
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          guard="$GITHUB_WORKSPACE/j11-controller-gate/experiments/agent-fabric-j11/v1/nvidia_worker_readback.py"
+          test "$(git -C "$GITHUB_WORKSPACE/j11-controller-gate" rev-parse HEAD)" = "$GITHUB_SHA"
+          export PYTHONPATH="$(dirname "$guard")"
+          python - <<'PY'
+          from datetime import datetime
+          import os
+          import base64,hashlib,json,re
+          from urllib.request import build_opener,Request
+          from nvidia_worker_readback import ACCOUNT, WORKER, NoRedirect, fixed_get, inspect
+          assert os.environ['CLOUDFLARE_ACCOUNT_ID']==ACCOUNT
+          get=fixed_get(os.environ['CLOUDFLARE_API_TOKEN'],build_opener(NoRedirect()))
+          before=inspect(get)
+          rows=get('deployments')['deployments']
+          dep=rows[0]
+          assert dep['id']==before['deployment_id'] and dep['versions'][0]['version_id']==before['active_version_id']
+          lower=datetime.fromisoformat('2026-12-21T05:04:26+00:00')
+          upper=datetime.fromisoformat('2026-12-21T05:04:32+00:00')
+          release=[d for d in rows if lower <= datetime.fromisoformat(d['created_on'].replace('Z','+00:00')) <= upper]
+          assert len(release)==1 and len(release[0]['versions'])==1 and release[0]['versions'][0]['percentage']==100,'exact_source_release_anchor_missing'
+          old_id=release[0]['versions'][0]['version_id']
+          def modules(vid):
+              assert re.fullmatch(r'[a-f0-9-]{36}',vid)
+              u=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/workers/{WORKER}/versions/{vid}?include=modules'
+              req=Request(u,headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Accept':'application/json'})
+              try:
+                  with build_opener(NoRedirect()).open(req,timeout=15) as response:
+                      raw=response.read(8*1024*1024+1)
+              except Exception:
+                  raise SystemExit('EXACT_PROVIDER_MODULE_READ_UNAVAILABLE') from None
+              assert len(raw)<=8*1024*1024,'provider_module_response_too_large'
+              body=json.loads(raw)
+              v=body['result']
+              assert body.get('success') is True and v['id']==vid
+              main=v['main_module']
+              rows=v['modules']
+              assert isinstance(rows,list) and 1<=len(rows)<=64
+              manifest={}
+              for m in rows:
+                  name=m['name']
+                  assert isinstance(name,str) and name not in manifest
+                  blob=base64.b64decode(m['content_base64'],validate=True)
+                  assert blob and len(blob)<=4*1024*1024
+                  manifest[name]=(m['content_type'],hashlib.sha256(blob).hexdigest())
+              assert main in manifest
+              return (main,manifest)
+          assert modules(old_id)==modules(before['active_version_id']),'active_module_bytes_differ_from_verified_release'
+          last=get('deployments')['deployments'][0]
+          assert last['id']==before['deployment_id'],'worker_moved_during_source_check'
+          print('J11_RELEASE_CODE_IDENTITY_PRESERVED_AFTER_FLAG_RESTORE')
+          from pathlib import Path
+          Path(os.environ['RUNNER_TEMP'],'nvidia-before.json').write_text(json.dumps(before)+'\n',encoding='utf-8')
+          PY
+      - name: Materialize ephemeral bound manifest from Cloudflare trusted readback
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: cloudflare/shared-nvidia-inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          from urllib.request import Request,urlopen
+          a=os.environ.get('CLOUDFLARE_ACCOUNT_ID','')
+          t=os.environ.get('CLOUDFLARE_API_TOKEN','')
+          if not re.fullmatch(r'[a-fA-F0-9]{32}',a) or not t: raise SystemExit('TRUSTED_COMPUTE_IDENTITY_MISSING')
+          def read(name):
+              req=Request('https://api.cloudflare.com/client/v4/accounts/'+a+'/workers/scripts/'+name+'/settings',
+                  headers={'Authorization':'Bearer '+t,'Accept':'application/json'})
+              with urlopen(req,timeout=16) as r: doc=json.load(r)
+              if doc.get('success') is not True: raise SystemExit('CLOUDFLARE_READBACK_FAILED')
+              return doc.get('result',{})
+          if not isinstance(read('waterboys-fantasy-broker'),dict): raise SystemExit('WRONG_ACCOUNT')
+          prior=read('cc-shared-nvidia-inference')
+          rows=prior.get('bindings',[])
+          if not isinstance(rows,list) or len(rows)!=2: raise SystemExit('WORKER_BINDING_COUNT_MISMATCH')
+          b={v.get('name'):v for v in rows if isinstance(v,dict)}
+          if set(b)!={'NVIDIA_API_KEY','CC_NVIDIA_DIAGNOSTIC_ENABLED'}: raise SystemExit('UNEXPECTED_BINDING_NAME')
+          secret=b['NVIDIA_API_KEY'];flag=b['CC_NVIDIA_DIAGNOSTIC_ENABLED']
+          store=secret.get('store_id')
+          if not (secret.get('type')=='secrets_store_secret' and secret.get('secret_name')=='NVIDIA_API_KEY'
+                  and isinstance(store,str) and re.fullmatch(r'[a-fA-F0-9]{32}',store)):
+              raise SystemExit('ACCOUNT_STORE_REFERENCE_NOT_VERIFIED')
+          if flag.get('type')!='plain_text' or flag.get('text')!='0':
+              raise SystemExit('PRODUCTION_DIAGNOSTIC_FLAG_INVALID')
+          observed_flag=flag['text']
+          cfg=json.loads(Path('wrangler.jsonc').read_text())
+          if not (cfg.get('name')=='cc-shared-nvidia-inference' and cfg.get('workers_dev') is False
+                  and cfg.get('preview_urls') is False and cfg.get('vars',{}).get('CC_NVIDIA_DIAGNOSTIC_ENABLED')=='0'
+                  and 'secrets_store_secrets' not in cfg):
+              raise SystemExit('J11_ISOLATED_PRIVATE_SOURCE_MANIFEST_MISMATCH')
+          cfg['vars']['CC_NVIDIA_DIAGNOSTIC_ENABLED']=observed_flag
+          cfg['secrets_store_secrets']=[{'binding':'NVIDIA_API_KEY','store_id':store,
+                                         'secret_name':'NVIDIA_API_KEY'}]
+          Path('wrangler.bound.jsonc').write_text(json.dumps(cfg,indent=2)+'\n')
+          print('EPHEMERAL_BOUND_MANIFEST=VALIDATED')
+          print('J11_PROVIDER_INFERENCE=NOT_ADMITTED')
+          print('TRUSTED_ACCOUNT_SECRET_REFERENCE=EXISTING_ONLY')
+          print('PRODUCTION_DIAGNOSTIC_VALUE_PRESERVED=' + observed_flag)
+          PY
+      - name: Replay exactly existing reviewed code with preserved Secrets Store binding
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: cloudflare/shared-nvidia-inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          guard="$GITHUB_WORKSPACE/j11-controller-gate/experiments/agent-fabric-j11/v1/nvidia_worker_readback.py"
+          version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["active_version_id"])' "$RUNNER_TEMP/nvidia-before.json")
+          deployment=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["deployment_id"])' "$RUNNER_TEMP/nvidia-before.json")
+          if ! python3 -B "$guard" --expected-version "$version" \
+              --expected-deployment "$deployment" --compare-bound-config wrangler.bound.jsonc \
+              > "$RUNNER_TEMP/nvidia-just-before.json"; then
+            echo 'ACTIVE_SLENDERIQ_EXACT_DEPLOYMENT_OR_BINDINGS_CHANGED'
+            exit 1
+          fi
+          if ! npx --offline --yes wrangler@4.151.3 deploy --config wrangler.bound.jsonc \
+              > "$RUNNER_TEMP/nvidia-bound-redeploy.log" 2>&1; then
+            echo 'NVIDIA_BOUND_REDEPLOY=REJECTED'
+            echo 'NVIDIA_BOUND_WORKER_STATE_UNVERIFIED_RECONCILE_NO_REPLAY'
+            exit 1
+          fi
+          echo 'NVIDIA_BOUND_REDEPLOY=ACCEPTED'
+      - name: Confirm exact binding and disabled diagnostic after deployment
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,json,re
+          from urllib.request import Request,urlopen
+          a=os.environ['CLOUDFLARE_ACCOUNT_ID'];t=os.environ['CLOUDFLARE_API_TOKEN']
+          req=Request('https://api.cloudflare.com/client/v4/accounts/'+a+'/workers/scripts/cc-shared-nvidia-inference/settings',
+              headers={'Authorization':'Bearer '+t,'Accept':'application/json'})
+          with urlopen(req,timeout=20) as r: doc=json.load(r)
+          if doc.get('success') is not True: raise SystemExit('READBACK_UNAVAILABLE')
+          rows=doc.get('result',{}).get('bindings',[])
+          if len(rows)!=2: raise SystemExit('UNEXPECTED_BINDING_COUNT')
+          b={x.get('name'):x for x in rows if isinstance(x,dict)}
+          key=b.get('NVIDIA_API_KEY',{});flag=b.get('CC_NVIDIA_DIAGNOSTIC_ENABLED',{})
+          if key.get('type')!='secrets_store_secret' or key.get('secret_name')!='NVIDIA_API_KEY' or not re.fullmatch(r'[a-fA-F0-9]{32}',str(key.get('store_id') or '')):
+              raise SystemExit('ACCOUNT_SECRET_BINDING_NOT_PRESERVED')
+          if flag.get('type')!='plain_text' or flag.get('text')!='0':
+              raise SystemExit('DIAGNOSTIC_FLAG_INVALID_AFTER_DEPLOY')
+          print('NVIDIA_BOUND_WORKER_REDEPLOY_READBACK=PASS')
+          print('NVIDIA_SECRET_VALUE_ACCESSED=0')
+          print('NVIDIA_PROVIDER_CALLS=0')
+          # Bind this release to an observed, actively serving Worker version.
+          # Settings parity alone does not establish deployment identity.
+          from pathlib import Path
+          from datetime import datetime,timezone
+          import uuid
+          url=('https://api.cloudflare.com/client/v4/accounts/'+a+
+              '/workers/scripts/cc-shared-nvidia-inference/deployments')
+          request=Request(url,headers={'Authorization':'Bearer '+t,'Accept':'application/json'})
+          with urlopen(request,timeout=20) as response: dep_doc=json.load(response)
+          deps=dep_doc.get('result',{}).get('deployments',[])
+          if dep_doc.get('success') is not True or not isinstance(deps,list) or not deps:
+              raise SystemExit('WORKER_DEPLOYMENT_READBACK_UNAVAILABLE')
+          active=deps[0]
+          versions=active.get('versions',[]) if isinstance(active,dict) else []
+          if not isinstance(versions,list) or len(versions)!=1 or versions[0].get('percentage')!=100:
+              raise SystemExit('WORKER_DEPLOYMENT_NOT_SINGLE_FULL_VERSION')
+          try:
+              deployment_id=str(uuid.UUID(active['id']))
+              version_id=str(uuid.UUID(versions[0]['version_id']))
+              created=datetime.fromisoformat(active['created_on'].replace("Z","+00:00")).astimezone(timezone.utc)
+          except (ValueError,TypeError,KeyError,AttributeError):
+              raise SystemExit('WORKER_ACTIVE_VERSION_ID_INVALID')
+          if created>datetime.now(timezone.utc):
+              raise SystemExit('WORKER_DEPLOYMENT_TIME_IN_FUTURE')
+          # The deploy tool must identify the same version as the authenticated
+          # control-plane readback. Do not bless an unrelated concurrent release.
+          deploy_log=Path(os.environ["RUNNER_TEMP"],"nvidia-bound-redeploy.log").read_text(encoding="utf-8")
+          reported=re.findall(r"(?im)^\s*Current Version ID:\s*([a-f0-9-]{36})\s*$",deploy_log)
+          if len(reported)!=1 or str(uuid.UUID(reported[0]))!=version_id:
+              raise SystemExit("DEPLOY_TOOL_VERSION_READBACK_MISMATCH")
+
+          proof={
+              "schema":"commandcenter.nvidia_j11_isolated_private_source_release_version.v1",
+              "repository":os.environ["GITHUB_REPOSITORY"],"run_id":os.environ["GITHUB_RUN_ID"],
+              "controller_sha":os.environ["GITHUB_SHA"],
+              "reviewed_source_sha":"f4af3574ae97c0646c57304ebd4b88e3b5d43f28",
+              "previous_verified_j11_release_run":"50732419410",
+              "worker_name":"cc-shared-nvidia-inference",
+              "deployment_id":deployment_id,"version_id":version_id,
+              "deploy_tool_version_verified":True,
+              "deployment_created_on":active["created_on"],
+              "diagnostic_disabled":True,"secret_reference_preserved":True,
+              "full_model_text_exported":False,"private_input_used":False,
+              "production_admitted":False}
+          Path(os.environ["RUNNER_TEMP"],"nvidia-j11-v2-private-control-proof.json").write_text(
+              json.dumps(proof,sort_keys=True)+"\n",encoding="utf-8")
+          print('DEPLOY_TOOL_AND_ACTIVE_CONTROL_VERSION_MATCH=YES')
+          PY
+      - name: Verify that the exact deployed version inherited original ingress and store
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: cloudflare/shared-nvidia-inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          guard="$GITHUB_WORKSPACE/j11-controller-gate/experiments/agent-fabric-j11/v1/nvidia_worker_readback.py"
+          proof="$RUNNER_TEMP/nvidia-j11-v2-private-control-proof.json"
+          v=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version_id"])' "$proof")
+          d=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["deployment_id"])' "$proof")
+          for i in 0 1 2 3; do
+            if python3 -B "$guard" --expected-version "$v" --expected-deployment "$d" --compare-bound-config wrangler.bound.jsonc > "$RUNNER_TEMP/nvidia-after.json"; then
+              exit 0
+            fi
+            if ! grep -q '"reason": "PROVIDER_HTTP_404"' "$RUNNER_TEMP/nvidia-after.json" || [ "$i" = 3 ]; then
+              echo 'POSTWRITE_STATE_UNVERIFIED_DO_NOT_REPLAY'
+              exit 1
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Emit only final redacted source-release status
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          temp=Path(os.environ["RUNNER_TEMP"])
+          proof=json.loads((temp/"nvidia-j11-v2-private-control-proof.json").read_text(encoding="utf-8"))
+          final=json.loads((temp/"nvidia-after.json").read_text(encoding="utf-8"))
+          if (final.get("status")!="ACTIVE_VERSION_METADATA_VERIFIED" or
+              final.get("diagnostic_disabled") is not True or
+              final.get("workers_dev_disabled") is not True or
+              final.get("previews_disabled") is not True or
+              proof.get("version_id")!=final.get("active_version_id") or
+              proof.get("deployment_id")!=final.get("deployment_id") or
+              proof.get("run_id")!=os.environ["GITHUB_RUN_ID"] or
+              proof.get("controller_sha")!=os.environ["GITHUB_SHA"]):
+              raise SystemExit("FINAL_CONTROL_READBACK_MISMATCH_NO_REPLAY")
+          out={
+              "schema":"commandcenter.nvidia_j11_redacted_source_release.v1",
+              "controller_sha":os.environ["GITHUB_SHA"],
+              "reviewed_source_sha":"f4af3574ae97c0646c57304ebd4b88e3b5d43f28",
+              "status":"FINAL_ACTIVE_SOURCE_RELEASE_VERIFIED",
+              "production_admitted":False,"nvidia_provider_calls":0,
+              "active_version_identity_private":True,
+          }
+          Path("nvidia-j11-v2-source-release-status.json").write_text(
+              json.dumps(out,sort_keys=True)+"\n",encoding="utf-8")
+          print("FINAL_ACTIVE_SOURCE_RELEASE_VERIFIED")
+          PY
+      - name: Publish redacted status only
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvidia-j11-v2-reviewed-source-release-status
+          path: nvidia-j11-v2-source-release-status.json
+          retention-days: 14
+          if-no-files-found: error
+      - name: Remove the ephemeral bound config and provider response summaries
+        if: always()
+        shell: bash
+        run: |
+          rm -f -- "$GITHUB_WORKSPACE/cloudflare/shared-nvidia-inference/wrangler.bound.jsonc" \
+            "$RUNNER_TEMP/nvidia-before.json" "$RUNNER_TEMP/nvidia-just-before.json" \
+            "$RUNNER_TEMP/nvidia-after.json" "$RUNNER_TEMP/nvidia-bound-redeploy.log" \
+            "$RUNNER_TEMP/nvidia-j11-v2-private-control-proof.json"
+

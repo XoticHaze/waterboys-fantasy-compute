@@ -1,0 +1,178 @@
+name: NVIDIA J11 Monitored Release-Evidence Recovery
+on:
+  push:
+    branches: [main]
+    paths: ['ops/nvidia_j11_cc_release_evidence_intent.json']
+permissions:
+  contents: write
+concurrency:
+  group: cc-shared-nvidia-private-controlled-provider-test
+  cancel-in-progress: false
+jobs:
+  live-private-assignment:
+    if: github.repository == 'XoticHaze/waterboys-fantasy-compute' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: XoticHaze/research-compute-public-
+          ref: f4af3574ae97c0646c57304ebd4b88e3b5d43f28
+          path: deployed-source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify the distinct monitored assignment and recorded source deployment
+        env:
+          J11_GITHUB_READ: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os,re
+          from datetime import datetime,timezone
+          from pathlib import Path
+          from urllib.request import Request,urlopen
+          from urllib.error import HTTPError
+          repo='XoticHaze/waterboys-fantasy-compute'
+          api='https://api.github.com/repos/'+repo
+          path='ops/nvidia_j11_cc_release_evidence_intent.json'
+          spec=json.loads(Path(path).read_text())
+          assert set(spec)=={'schema','mission_id','cc_assignment_commit','fixture_blob','deadline','source_release_run','source_release_controller_sha'}
+          assert spec['schema']=='commandcenter.j11.monitored_release_assignment.v1'
+          assert spec['mission_id']=='cc-release-evidence-20261221'
+          assert spec['cc_assignment_commit']=='79121692bd48e797547b782f3d42370ed7f831ae'
+          assert spec['fixture_blob']=='f85513330977851f7d199ede81a1d1640f13037d'
+          assert isinstance(spec['source_release_run'],int) and spec['source_release_run']>50732419410
+          assert re.fullmatch('[a-f0-9]{40}',spec['source_release_controller_sha'])
+          expiry=datetime.fromtimestamp(spec['deadline'],timezone.utc)
+          assert 0 < (expiry-datetime.now(timezone.utc)).total_seconds() <= 1800
+          e=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          sha=os.environ['GITHUB_SHA']
+          assert e['ref']=='refs/heads/main' and e['after']==sha and e['forced'] is False
+          assert re.fullmatch('[a-f0-9]{40}',e['before']) and int(e['before'],16)>0
+          token=os.environ['J11_GITHUB_READ']
+          def get(suffix):
+              request=Request(api+suffix,headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+token})
+              with urlopen(request,timeout=15) as response:
+                  return json.load(response)
+          try:
+              get('/contents/'+path+'?ref='+e['before'])
+          except HTTPError as exc:
+              assert exc.code==404, 'previous launch tree unverified'
+          else:
+              raise SystemExit('J11_MONITORED_INTENT_ALREADY_PRESENT')
+          deployed=get('/actions/runs/'+str(spec['source_release_run']))
+          assert deployed['head_sha']==spec['source_release_controller_sha']
+          marker=get('/contents/ops/nvidia_j11_release_evidence_source_trigger.txt?ref='+deployed['head_sha'])
+          import base64
+          manifest=base64.b64decode(marker['content']).decode().splitlines()
+          assert 'reviewed_public_source_sha=f4af3574ae97c0646c57304ebd4b88e3b5d43f28' in manifest
+          assert deployed['event']=='push'
+          assert deployed['status']=='completed' and deployed['conclusion']=='success'
+          assert deployed['path']=='.github/workflows/nvidia-j11-release-evidence-bound-source.yml'
+          from datetime import timedelta
+          start=datetime.fromisoformat(deployed['run_started_at'].replace('Z','+00:00'))
+          end=datetime.fromisoformat(deployed['updated_at'].replace('Z','+00:00'))
+          assert start < end and end-start <= timedelta(minutes=12)
+          with open(os.environ['GITHUB_ENV'],'a') as out:
+              out.write('J11_MONITORED_INTENT='+sha+'\n'+'J11_CC_ASSIGNMENT_COMMIT='+spec['cc_assignment_commit']+'\n')
+              out.write('J11_RELEASE_BEGIN='+start.isoformat()+'\n'+'J11_RELEASE_END='+end.isoformat()+'\n')
+          PY
+          test "$(git -C deployed-source rev-parse HEAD)" = f4af3574ae97c0646c57304ebd4b88e3b5d43f28
+          npx --yes wrangler@4.151.3 --version
+      - name: Persist original public evidence before opening the provider window
+        env:
+          J11_CHECKPOINT_TOKEN: ${{ github.token }}
+        run: node experiments/agent-fabric-j11/v1/run-release-assignment.mjs intake
+      - name: Admit the incumbent private diagnostic window
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONPATH=experiments/agent-fabric-j11/v1 python - <<'PY'
+          from datetime import datetime
+          import os
+          from urllib.request import build_opener
+          from nvidia_worker_readback import ACCOUNT, NoRedirect, fixed_get, inspect
+          assert os.environ['CLOUDFLARE_ACCOUNT_ID']==ACCOUNT
+          get=fixed_get(os.environ['CLOUDFLARE_API_TOKEN'],build_opener(NoRedirect()))
+          before=inspect(get)
+          dep=get('deployments')['deployments'][0]
+          assert dep['id']==before['deployment_id'] and dep['versions'][0]['version_id']==before['active_version_id']
+          created=datetime.fromisoformat(dep['created_on'].replace('Z','+00:00'))
+          assert datetime.fromisoformat(os.environ['J11_RELEASE_BEGIN']) <= created <= datetime.fromisoformat(os.environ['J11_RELEASE_END'])
+          with open(os.environ['GITHUB_ENV'],'a') as out:
+              out.write('J11_DIAGNOSTIC_RESTORE=1\n')
+          PY
+          python scripts/nvidia_private_diagnostic_gate_once.py enable
+      - name: Persist the bounded candidate, then interrupt that exact runner
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          J11_CHECKPOINT_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python - <<'PY'
+          import os,subprocess
+          from pathlib import Path
+          import nvidia_role_full_catalog_campaign as incumbent
+          base=Path.cwd()
+          carry=os.environ.pop('J11_CHECKPOINT_TOKEN')
+          incumbent.CALLER_CMD=('npx','--offline','--yes','wrangler@4.151.3','dev','--config','local-probe/wrangler.j11.jsonc','--ip','127.0.0.1','--port','8787')
+          try:
+              os.chdir(base/'deployed-source/cloudflare/shared-nvidia-inference')
+              caller=incumbent.open_caller(Path(os.environ['RUNNER_TEMP'])/'j11-private-caller.log')
+              try:
+                  env={k:v for k,v in os.environ.items() if k not in ('CLOUDFLARE_API_TOKEN','CLOUDFLARE_ACCOUNT_ID')}
+                  env['J11_CHECKPOINT_TOKEN']=carry
+                  p=subprocess.run(['node',str(base/'experiments/agent-fabric-j11/v1/run-release-assignment.mjs'),'provider','--interrupt-after-save'],cwd=base,env=env,check=False,timeout=480)
+                  if p.returncode!=-9:
+                      raise SystemExit('NO_PROVEN_WORKER_INTERRUPTION')
+              finally:
+                  incumbent.close_caller(caller)
+          finally:
+              os.chdir(base)
+          PY
+      - name: Always restore the disabled diagnostic and verify original protections
+        if: always() && env.J11_DIAGNOSTIC_RESTORE == '1'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          python scripts/nvidia_private_diagnostic_gate_once.py restore
+          r="$RUNNER_TEMP/j11-monitored-restore-readback.json"
+          for i in 0 1 2 3; do
+            if python experiments/agent-fabric-j11/v1/nvidia_worker_readback.py --redact-identities > "$r"; then
+              cat "$r"
+              exit 0
+            fi
+            if ! grep -q '"reason": "PROVIDER_HTTP_404"' "$r" || [ "$i" = 3 ]; then
+              cat "$r"
+              exit 1
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Resume the saved assignment in a fresh process with no Model Binding or provider credential
+        env:
+          J11_CHECKPOINT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node experiments/agent-fabric-j11/v1/run-release-assignment.mjs finish | tee "$RUNNER_TEMP/j11-monitored-result.json"
+      - name: Publish only the sanitized assignment result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: j11-monitored-real-assignment-result
+          path: ${{ runner.temp }}/j11-monitored-result.json
+          retention-days: 14
+          if-no-files-found: ignore
+

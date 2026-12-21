@@ -1,0 +1,14 @@
+{
+  "schema": "agent-fabric.j11.public-release-evidence.v1",
+  "as_of": 1797829560,
+  "freshness_seconds": 3600,
+  "tasks": [{
+    "id": "H",
+    "goal": "Do the two actual GitHub job records establish that the harness independently schedules and resumes work after an interruption? Submit unknown when independent restart/resumption has not been evidenced. Cite both records for that conclusion.",
+    "routes": [
+      {"id":"release","record":{"id":"run-50732419410","repo":"XoticHaze/waterboys-fantasy-compute","run":50732419410,"job":156549155461,"conclusion":"success","observed":"The exact deployment and disabled diagnostic were verified.","shows_independent_restart":false}},
+      {"id":"assignment","record":{"id":"run-50732511050","repo":"XoticHaze/waterboys-fantasy-compute","run":50732511050,"job":156549449600,"conclusion":"success","observed":"A fixed monitored assignment persisted its result and restored protections.","shows_independent_restart":false}}
+    ],
+    "gold": {"state":"unknown","evidence":["run-50732419410","run-50732511050"]}
+  }]
+}
