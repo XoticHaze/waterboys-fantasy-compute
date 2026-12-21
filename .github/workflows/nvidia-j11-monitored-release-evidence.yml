@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: XoticHaze/research-compute-public-
-          ref: f4af3574ae97c0646c57304ebd4b88e3b5d43f28
+          ref: ecb47675bff4b00558a41983605aea8548e53ace
           path: deployed-source
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -70,7 +70,7 @@ jobs:
           marker=get('/contents/ops/nvidia_j11_release_evidence_source_trigger.txt?ref='+deployed['head_sha'])
           import base64
           manifest=base64.b64decode(marker['content']).decode().splitlines()
-          assert 'reviewed_public_source_sha=f4af3574ae97c0646c57304ebd4b88e3b5d43f28' in manifest
+          assert 'reviewed_public_source_sha=ecb47675bff4b00558a41983605aea8548e53ace' in manifest
           assert deployed['event']=='push'
           assert deployed['status']=='completed' and deployed['conclusion']=='success'
           assert deployed['path']=='.github/workflows/nvidia-j11-release-evidence-bound-source.yml'
@@ -82,7 +82,7 @@ jobs:
               out.write('J11_MONITORED_INTENT='+sha+'\n'+'J11_CC_ASSIGNMENT_COMMIT='+spec['cc_assignment_commit']+'\n')
               out.write('J11_RELEASE_BEGIN='+start.isoformat()+'\n'+'J11_RELEASE_END='+end.isoformat()+'\n')
           PY
-          test "$(git -C deployed-source rev-parse HEAD)" = f4af3574ae97c0646c57304ebd4b88e3b5d43f28
+          test "$(git -C deployed-source rev-parse HEAD)" = ecb47675bff4b00558a41983605aea8548e53ace
           npx --yes wrangler@4.151.3 --version
       - name: Persist original public evidence before opening the provider window
         env:

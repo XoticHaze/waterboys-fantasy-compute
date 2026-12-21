@@ -70,7 +70,7 @@ jobs:
               if k in fields:raise SystemExit("DUPLICATED_RELEASE_REQUEST_FIELD")
               fields[k]=v
           expected={
-           "reviewed_public_source_sha":"f4af3574ae97c0646c57304ebd4b88e3b5d43f28",
+           "reviewed_public_source_sha":"ecb47675bff4b00558a41983605aea8548e53ace",
            "approval_scope":"existing_private_j11_release_evidence_source_only",
            "existing_worker":"cc-shared-nvidia-inference",
            "preserve_bound_NVIDIA_API_KEY_secrets_store_reference":"true",
@@ -89,7 +89,7 @@ jobs:
           # Do not accept a trigger manifest's CI run ID on faith. Verify the
           # actual independently published public-source workflow result.
           ci_id=fields.get("reviewed_public_source_ci_run","")
-          if not re.fullmatch(r"[1-9][0-9]{1,18}",ci_id):
+          if ci_id!="50763067541":
               raise SystemExit("EXACT_PUBLIC_SOURCE_CI_RUN_REQUIRED")
           ci_url="https://api.github.com/repos/XoticHaze/research-compute-public-/actions/runs/"+ci_id
           # This workflow's contents:read GITHUB_TOKEN belongs to WaterBoys,
@@ -101,13 +101,24 @@ jobs:
           with urlopen(ci_request,timeout=18) as ci_response:
               ci_obs=json.load(ci_response)
           if (ci_obs.get("id")!=int(ci_id) or
-              ci_obs.get("head_sha")!="f4af3574ae97c0646c57304ebd4b88e3b5d43f28" or
+              ci_obs.get("head_sha")!="ecb47675bff4b00558a41983605aea8548e53ace" or
               ci_obs.get("status")!="completed" or ci_obs.get("conclusion")!="success" or
-              ci_obs.get("event")!="push" or
-              ci_obs.get("head_branch")!="release/nvidia-j11-v2-isolated-20261128" or
+              ci_obs.get("event")!="pull_request" or
+              ci_obs.get("head_branch")!="release/nvidia-j11-evidence-hosted-proof-20261221" or
               ci_obs.get("path")!=".github/workflows/nvidia-j11-private-source-contract.yml" or
               (ci_obs.get("repository") or {}).get("full_name")!="XoticHaze/research-compute-public-"):
               raise SystemExit("J11_REVIEWED_PUBLIC_SOURCE_CI_NOT_ATTESTED")
+          jobs_request=Request(ci_url+"/jobs",headers={"Accept":"application/vnd.github+json",
+              "User-Agent":"cc-j11-exact-public-source-run-attestor"})
+          with urlopen(jobs_request,timeout=18) as jobs_response:
+              jobs=json.load(jobs_response).get("jobs",[])
+          checked=[j for j in jobs if j.get("name")=="j11-offline" and j.get("conclusion")=="success"]
+          if len(checked)!=1 or checked[0].get("id")!=156646980001:
+              raise SystemExit("J11_EXACT_HOSTED_CHECK_MISSING")
+          steps={s.get("name"):s.get("conclusion") for s in checked[0].get("steps",[])}
+          if any(steps.get(name)!="success" for name in ("Read back the exact source tested",
+               "No Cloudflare credentials, no NVIDIA requests, source tests only")):
+              raise SystemExit("J11_EXACT_HOSTED_SOURCE_READBACK_MISSING")
           print("J11_PUBLIC_SOURCE_CI_ATTESTATION=PASS")
           print("EXACT_REVIEWED_J11_SOURCE_RELEASE_MANIFEST=PASS")
           print("PRIVATE_INPUT_USED=false")
@@ -115,7 +126,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: XoticHaze/research-compute-public-
-          ref: f4af3574ae97c0646c57304ebd4b88e3b5d43f28
+          ref: ecb47675bff4b00558a41983605aea8548e53ace
           fetch-depth: 2
           persist-credentials: false
       - name: Read the reviewed fixed-provider guard from this same triggering controller revision
@@ -133,8 +144,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "f4af3574ae97c0646c57304ebd4b88e3b5d43f28"
-          test "$(git rev-parse HEAD^)" = "c2e097c295c61239819a07558dd80740a920ce20"
+          test "$(git rev-parse HEAD)" = "ecb47675bff4b00558a41983605aea8548e53ace"
+          test "$(git rev-parse HEAD^)" = "a14a6e7add46f1ce7d26a20737b17e5dd394cbb1"
           ! grep -q 'visual_fixture_runner\|nvidia-visual-fixture' src/index.js
       - name: Prepare the pinned deployment CLI without provider credentials
         working-directory: cloudflare/shared-nvidia-inference
@@ -337,7 +348,7 @@ jobs:
               "schema":"commandcenter.nvidia_j11_isolated_private_source_release_version.v1",
               "repository":os.environ["GITHUB_REPOSITORY"],"run_id":os.environ["GITHUB_RUN_ID"],
               "controller_sha":os.environ["GITHUB_SHA"],
-              "reviewed_source_sha":"f4af3574ae97c0646c57304ebd4b88e3b5d43f28",
+              "reviewed_source_sha":"ecb47675bff4b00558a41983605aea8548e53ace",
               "previous_verified_j11_release_run":"50732419410",
               "worker_name":"cc-shared-nvidia-inference",
               "deployment_id":deployment_id,"version_id":version_id,
@@ -395,7 +406,7 @@ jobs:
           out={
               "schema":"commandcenter.nvidia_j11_redacted_source_release.v1",
               "controller_sha":os.environ["GITHUB_SHA"],
-              "reviewed_source_sha":"f4af3574ae97c0646c57304ebd4b88e3b5d43f28",
+              "reviewed_source_sha":"ecb47675bff4b00558a41983605aea8548e53ace",
               "status":"FINAL_ACTIVE_SOURCE_RELEASE_VERIFIED",
               "production_admitted":False,"nvidia_provider_calls":0,
               "active_version_identity_private":True,
