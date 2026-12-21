@@ -10,11 +10,15 @@
   "state": {
     "schema": "agent-fabric.j11.checkpoint.v1",
     "session_id": "j11-monitored-20261221-a",
-    "revision": 28,
+    "revision": 29,
     "deadline": 1797828814,
     "max_attempts": 15,
-    "reserved": 14,
-    "pending": null,
+    "reserved": 15,
+    "pending": {
+      "id": "j11-monitored-20261221-a:15",
+      "task": "A",
+      "expires": 1797828011
+    },
     "stopped": false,
     "events": [
       {
@@ -167,12 +171,17 @@
         "attempt": "j11-monitored-20261221-a:14",
         "task": "G",
         "evidence": "G-now"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-monitored-20261221-a:15",
+        "task": "A"
       }
     ],
     "tasks": [
       {
         "id": "A",
-        "visits": 2,
+        "visits": 3,
         "observations": [
           {
             "route": "registry",
