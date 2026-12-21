@@ -1,8 +1,8 @@
-name: NVIDIA J11 Monitored Release-Evidence Recovery R2
+name: NVIDIA J11 Monitored Release-Evidence Recovery R3
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_cc_release_evidence_r2_intent.json']
+    paths: ['ops/nvidia_j11_cc_release_evidence_r3_intent.json']
 permissions:
   contents: write
 concurrency:
@@ -23,6 +23,12 @@ jobs:
           ref: d8ec09ecf7200801af78cf003ebdf2d65ccd616b
           path: deployed-source
           persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: XoticHaze/research-compute-public-
+          ref: b3d81660d9661088916ecda7c4bfb6cd54f9f08f
+          path: local-classified-caller
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -39,12 +45,12 @@ jobs:
           from urllib.error import HTTPError
           repo='XoticHaze/waterboys-fantasy-compute'
           api='https://api.github.com/repos/'+repo
-          path='ops/nvidia_j11_cc_release_evidence_r2_intent.json'
+          path='ops/nvidia_j11_cc_release_evidence_r3_intent.json'
           spec=json.loads(Path(path).read_text())
           assert set(spec)=={'schema','mission_id','cc_assignment_commit','fixture_blob','deadline','source_release_run','source_release_controller_sha'}
           assert spec['schema']=='commandcenter.j11.monitored_release_assignment.v1'
-          assert spec['mission_id']=='cc-release-evidence-20261221-r2'
-          assert spec['cc_assignment_commit']=='e758fff92a2ffef29c4b0789b050e915593ae494'
+          assert spec['mission_id']=='cc-release-evidence-20261221-r3'
+          assert spec['cc_assignment_commit']=='476db1ef8617611f2f9a99362309bcf883c8765d'
           assert spec['fixture_blob']=='f85513330977851f7d199ede81a1d1640f13037d'
           assert isinstance(spec['source_release_run'],int) and spec['source_release_run']==50786819521
           assert spec['source_release_controller_sha']=='20675d7136cbf186dc06f1c21e8b8e3de4114afe'
@@ -65,6 +71,13 @@ jobs:
               assert exc.code==404, 'previous launch tree unverified'
           else:
               raise SystemExit('J11_MONITORED_INTENT_ALREADY_PRESENT')
+          old=get('/contents/experiments/agent-fabric-j11/v1/checkpoints/cc-release-evidence-20261221-r2.json?ref='+e['before'])
+          import base64
+          assert old['encoding']=='base64'
+          prior=json.loads(base64.b64decode(old['content'],validate=False))
+          assert prior['identity']['mission_id']=='cc-release-evidence-20261221-r2'
+          assert prior.get('provider_receipt') is None and prior['state']['pending'] is None and prior['state']['revision']==6
+          assert prior['state']['events'][-1]=={'type':'UNCERTAIN_ATTEMPT','attempt':'cc-release-evidence-20261221-r2:3','task':'H'}
           deployed=get('/actions/runs/'+str(spec['source_release_run']))
           assert deployed['head_sha']==spec['source_release_controller_sha']
           marker=get('/contents/ops/nvidia_j11_release_evidence_source_r2_backoff_trigger.txt?ref='+deployed['head_sha'])
@@ -83,6 +96,10 @@ jobs:
               out.write('J11_RELEASE_BEGIN='+start.isoformat()+'\n'+'J11_RELEASE_END='+end.isoformat()+'\n')
           PY
           test "$(git -C deployed-source rev-parse HEAD)" = d8ec09ecf7200801af78cf003ebdf2d65ccd616b
+          test "$(git -C local-classified-caller rev-parse HEAD)" = b3d81660d9661088916ecda7c4bfb6cd54f9f08f
+          caller=cloudflare/shared-nvidia-inference/local-probe/src/j11_caller.js
+          test "$(git -C local-classified-caller hash-object "$caller")" = 70b50f439701a71fafede0fa3622ae80c6c997d5
+          cp "local-classified-caller/$caller" "deployed-source/$caller"
           npx --yes wrangler@4.151.3 --version
       - name: Persist original public evidence before opening the provider window
         env:
@@ -97,16 +114,45 @@ jobs:
           set -euo pipefail
           PYTHONPATH=experiments/agent-fabric-j11/v1 python - <<'PY'
           from datetime import datetime
-          import os
-          from urllib.request import build_opener
-          from nvidia_worker_readback import ACCOUNT, NoRedirect, fixed_get, inspect
+          import base64,hashlib,json,os,re
+          from urllib.request import build_opener,Request
+          from nvidia_worker_readback import ACCOUNT, WORKER, NoRedirect, fixed_get, inspect
           assert os.environ['CLOUDFLARE_ACCOUNT_ID']==ACCOUNT
           get=fixed_get(os.environ['CLOUDFLARE_API_TOKEN'],build_opener(NoRedirect()))
           before=inspect(get)
-          dep=get('deployments')['deployments'][0]
+          rows=get('deployments')['deployments']
+          dep=rows[0]
           assert dep['id']==before['deployment_id'] and dep['versions'][0]['version_id']==before['active_version_id']
-          created=datetime.fromisoformat(dep['created_on'].replace('Z','+00:00'))
-          assert datetime.fromisoformat(os.environ['J11_RELEASE_BEGIN']) <= created <= datetime.fromisoformat(os.environ['J11_RELEASE_END'])
+          start=datetime.fromisoformat(os.environ['J11_RELEASE_BEGIN'])
+          end=datetime.fromisoformat(os.environ['J11_RELEASE_END'])
+          releases=[d for d in rows if start<=datetime.fromisoformat(d['created_on'].replace('Z','+00:00'))<=end]
+          assert len(releases)==1 and len(releases[0]['versions'])==1 and releases[0]['versions'][0]['percentage']==100
+          def modules(vid):
+              assert re.fullmatch(r'[a-f0-9-]{36}',vid)
+              url=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/workers/{WORKER}/versions/{vid}?include=modules'
+              req=Request(url,headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Accept':'application/json'})
+              try:
+                  with build_opener(NoRedirect()).open(req,timeout=15) as response:
+                      raw=response.read(8*1024*1024+1)
+              except Exception:
+                  raise SystemExit('EXACT_PROVIDER_MODULE_READ_UNAVAILABLE') from None
+              assert len(raw)<=8*1024*1024
+              row=json.loads(raw)
+              data=row['result']
+              assert row.get('success') is True and data['id']==vid
+              items=data['modules']
+              assert isinstance(items,list) and 1<=len(items)<=64
+              manifest={}
+              for item in items:
+                  name=item['name']
+                  assert isinstance(name,str) and name not in manifest
+                  blob=base64.b64decode(item['content_base64'],validate=True)
+                  assert 0<len(blob)<=4*1024*1024
+                  manifest[name]=(item['content_type'],hashlib.sha256(blob).hexdigest())
+              assert data['main_module'] in manifest
+              return data['main_module'],manifest
+          assert modules(releases[0]['versions'][0]['version_id'])==modules(before['active_version_id']),'active Worker code changed since the exact release'
+          assert get('deployments')['deployments'][0]['id']==before['deployment_id'],'active Worker moved during verification'
           with open(os.environ['GITHUB_ENV'],'a') as out:
               out.write('J11_DIAGNOSTIC_RESTORE=1\n')
           PY
@@ -120,8 +166,10 @@ jobs:
         run: |
           set -euo pipefail
           PYTHONPATH=scripts python - <<'PY'
-          import os,subprocess
+          import json,os,subprocess,time
           from pathlib import Path
+          from urllib.error import HTTPError,URLError
+          from urllib.request import urlopen
           import nvidia_role_full_catalog_campaign as incumbent
           base=Path.cwd()
           carry=os.environ.pop('J11_CHECKPOINT_TOKEN')
@@ -130,6 +178,20 @@ jobs:
               os.chdir(base/'deployed-source/cloudflare/shared-nvidia-inference')
               caller=incumbent.open_caller(Path(os.environ['RUNNER_TEMP'])/'j11-private-caller.log')
               try:
+                  for attempt in range(3):
+                      try:
+                          with urlopen('http://127.0.0.1:8787/j11-binding-ready',timeout=5) as response:
+                              assert response.status==200 and json.loads(response.read(512))=={'classification':'private_binding_ready_no_inference'}
+                          print('J11_PRIVATE_BINDING_READY_NO_INFERENCE')
+                          break
+                      except HTTPError as exc:
+                          status=json.loads(exc.read(512)).get('classification')
+                          if status not in {'j11_upstream_diagnostic_not_admitted','j11_service_transport_unknown'}:
+                              raise SystemExit('J11_BINDING_PREFLIGHT_REJECTED') from None
+                      except (URLError,TimeoutError):
+                          pass
+                      if attempt==2: raise SystemExit('J11_BINDING_PREFLIGHT_DID_NOT_CONVERGE')
+                      time.sleep(3)
                   env={k:v for k,v in os.environ.items() if k not in ('CLOUDFLARE_API_TOKEN','CLOUDFLARE_ACCOUNT_ID')}
                   env['J11_CHECKPOINT_TOKEN']=carry
                   p=subprocess.run(['node',str(base/'experiments/agent-fabric-j11/v1/run-release-assignment.mjs'),'provider','--interrupt-after-save'],cwd=base,env=env,check=False,timeout=480)

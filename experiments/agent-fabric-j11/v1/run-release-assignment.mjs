@@ -7,8 +7,8 @@ import {advanceReleaseAssignment} from './release-resume.mjs';
 import {RELEASE_EVIDENCE_BLOB} from './one-turn.mjs';
 const need=(x,m)=>{if(!x)throw new Error(m);};
 const repo='XoticHaze/waterboys-fantasy-compute';
-const mission='cc-release-evidence-20261221-r2';
-const intentPath='ops/nvidia_j11_cc_release_evidence_r2_intent.json';
+const mission='cc-release-evidence-20261221-r3';
+const intentPath='ops/nvidia_j11_cc_release_evidence_r3_intent.json';
 const checkpoint='experiments/agent-fabric-j11/v1/checkpoints/'+mission+'.json';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
@@ -81,9 +81,9 @@ const result=await advanceReleaseAssignment({phase,fixture,identity,store,clock:
    let d;
    try{d=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts,total)));}
    catch{fail('loopback_parse_failed');}
-   const codes=new Map([[404,['local_route_unavailable']],[400,['j11_selector_rejected']],
-    [409,['j11_replay_denied']],[502,['j11_service_result_invalid','j11_service_result_untrusted']],
-    [503,['private_binding_unavailable','j11_service_transport_unknown']]]);
+   const codes=new Map([[404,['local_route_unavailable','j11_upstream_route_unavailable']],[400,['j11_selector_rejected','j11_upstream_selector_rejected']],
+    [409,['j11_replay_denied']],[502,['j11_service_result_invalid','j11_service_result_untrusted','j11_upstream_result_rejected']],
+    [503,['private_binding_unavailable','j11_service_transport_unknown','j11_upstream_diagnostic_not_admitted','j11_upstream_binding_unavailable','j11_upstream_secret_unavailable','j11_upstream_adapter_unavailable']]]);
    if(d&&typeof d==='object'&&!Array.isArray(d)&&Object.keys(d).length===1&&Object.hasOwn(d,'classification')){
     fail(codes.get(reply.status)?.includes(d.classification)?d.classification:'loopback_unrecognized_rejection');
    }
