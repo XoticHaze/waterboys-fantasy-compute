@@ -1,8 +1,8 @@
-name: NVIDIA J11 Monitored Live Assignment
+name: NVIDIA J11 Monitored Compact Assignment
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_monitored_assignment_20261221_b_code_resume.json']
+    paths: ['ops/nvidia_j11_compact_assignment_20261221_b.json']
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: XoticHaze/research-compute-public-
-          ref: e954bf5964a7d7d25888881d4894ce25400bf1ac
+          ref: ad3906346a6dc61282f616aa994238789d74a3f8
           path: deployed-source
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -39,13 +39,13 @@ jobs:
           from urllib.error import HTTPError
           repo='XoticHaze/waterboys-fantasy-compute'
           api='https://api.github.com/repos/'+repo
-          path='ops/nvidia_j11_monitored_assignment_20261221_b_code_resume.json'
+          path='ops/nvidia_j11_compact_assignment_20261221_b.json'
           task='B'
           spec=json.loads(Path(path).read_text())
           assert set(spec)=={'schema','mission','run_mode','source_release','expires_utc'}
           assert spec['schema']=='commandcenter.nvidia_j11_monitored_intent.v1'
-          assert spec['mission']=='j11-monitored-20261221-'+task.lower() and spec['run_mode']=='owner_directed_one_monitored_assignment'
-          assert spec['source_release']==50725526739
+          assert spec['mission']=='j11-compact-20261221-'+task.lower() and spec['run_mode']=='owner_directed_one_monitored_assignment'
+          assert spec['source_release']==50730230912
           expiry=datetime.fromisoformat(spec['expires_utc'].replace('Z','+00:00'))
           assert 0 < (expiry-datetime.now(timezone.utc)).total_seconds() <= 1800
           e=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
@@ -63,19 +63,19 @@ jobs:
               assert exc.code==404, 'previous launch tree unverified'
           else:
               raise SystemExit('J11_MONITORED_INTENT_ALREADY_PRESENT')
-          deployed=get('/actions/runs/50725526739')
-          assert deployed['head_sha']=='edb56ae3268b47f37071dee7b6cf86d57a95663b'
+          deployed=get('/actions/runs/50730230912')
+          assert deployed['head_sha']=='3197384ec8616620b411c7d7bbec812b898b75d2'
           assert deployed['status']=='completed' and deployed['conclusion']=='success'
           assert deployed['path']=='.github/workflows/nvidia-j11-v2-bound-source-release-r1.yml'
           with open(os.environ['GITHUB_ENV'],'a') as out:
               out.write('J11_MONITORED_INTENT='+sha+'\n'+'J11_MONITORED_TASK='+task+'\n')
           PY
-          test "$(git -C deployed-source rev-parse HEAD)" = e954bf5964a7d7d25888881d4894ce25400bf1ac
+          test "$(git -C deployed-source rev-parse HEAD)" = ad3906346a6dc61282f616aa994238789d74a3f8
           npx --yes wrangler@4.151.3 --version
-      - name: Recover the exact untouched task B reservation state
+      - name: Persist original public evidence before opening the provider window
         env:
           J11_CHECKPOINT_TOKEN: ${{ github.token }}
-        run: node experiments/agent-fabric-j11/v1/run-monitored-assignment.mjs recover
+        run: node experiments/agent-fabric-j11/v1/run-monitored-assignment.mjs prepare
       - name: Admit the incumbent private diagnostic window
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -86,49 +86,15 @@ jobs:
           PYTHONPATH=experiments/agent-fabric-j11/v1 python - <<'PY'
           from datetime import datetime
           import os
-          import base64,hashlib,json,re
-          from urllib.request import build_opener,Request
-          from nvidia_worker_readback import ACCOUNT, WORKER, NoRedirect, fixed_get, inspect
+          from urllib.request import build_opener
+          from nvidia_worker_readback import ACCOUNT, NoRedirect, fixed_get, inspect
           assert os.environ['CLOUDFLARE_ACCOUNT_ID']==ACCOUNT
           get=fixed_get(os.environ['CLOUDFLARE_API_TOKEN'],build_opener(NoRedirect()))
           before=inspect(get)
-          rows=get('deployments')['deployments']
-          dep=rows[0]
+          dep=get('deployments')['deployments'][0]
           assert dep['id']==before['deployment_id'] and dep['versions'][0]['version_id']==before['active_version_id']
-          lower=datetime.fromisoformat('2026-12-21T04:05:00+00:00')
-          upper=datetime.fromisoformat('2026-12-21T04:05:34+00:00')
-          release=[d for d in rows if lower <= datetime.fromisoformat(d['created_on'].replace('Z','+00:00')) <= upper]
-          assert len(release)==1 and len(release[0]['versions'])==1 and release[0]['versions'][0]['percentage']==100,'exact_source_release_anchor_missing'
-          old_id=release[0]['versions'][0]['version_id']
-          def modules(vid):
-              assert re.fullmatch(r'[a-f0-9-]{36}',vid)
-              u=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/workers/{WORKER}/versions/{vid}?include=modules'
-              req=Request(u,headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Accept':'application/json'})
-              try:
-                  with build_opener(NoRedirect()).open(req,timeout=15) as response:
-                      raw=response.read(8*1024*1024+1)
-              except Exception:
-                  raise SystemExit('EXACT_PROVIDER_MODULE_READ_UNAVAILABLE') from None
-              assert len(raw)<=8*1024*1024,'provider_module_response_too_large'
-              body=json.loads(raw)
-              v=body['result']
-              assert body.get('success') is True and v['id']==vid
-              main=v['main_module']
-              rows=v['modules']
-              assert isinstance(rows,list) and 1<=len(rows)<=64
-              manifest={}
-              for m in rows:
-                  name=m['name']
-                  assert isinstance(name,str) and name not in manifest
-                  blob=base64.b64decode(m['content_base64'],validate=True)
-                  assert blob and len(blob)<=4*1024*1024
-                  manifest[name]=(m['content_type'],hashlib.sha256(blob).hexdigest())
-              assert main in manifest
-              return (main,manifest)
-          assert modules(old_id)==modules(before['active_version_id']),'active_module_bytes_differ_from_verified_release'
-          last=get('deployments')['deployments'][0]
-          assert last['id']==before['deployment_id'],'worker_moved_during_source_check'
-          print('J11_RELEASE_CODE_IDENTITY_PRESERVED_AFTER_FLAG_RESTORE')
+          created=datetime.fromisoformat(dep['created_on'].replace('Z','+00:00'))
+          assert datetime.fromisoformat('2026-12-21T04:45:13+00:00') <= created <= datetime.fromisoformat('2026-12-21T04:45:21+00:00')
           with open(os.environ['GITHUB_ENV'],'a') as out:
               out.write('J11_DIAGNOSTIC_RESTORE=1\n')
           PY

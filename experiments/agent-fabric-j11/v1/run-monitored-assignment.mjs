@@ -1,6 +1,6 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {makeCheckpoint,reserveTurn,commitTurn,holdProviderTurn,confirmDispatch,verifyCheckpoint} from './durable-session.mjs';
+import {makeCheckpoint,reserveTurn,commitTurn,holdProviderTurn,confirmDispatch} from './durable-session.mjs';
 import {nextTurn,acceptTurn} from './session.mjs';
 import {runOneTurn,FIXTURE_BLOB,FIXED_MODEL} from './one-turn.mjs';
 const need=(ok,why)=>{if(!ok)throw Error(why)};
@@ -8,7 +8,7 @@ const repo='XoticHaze/waterboys-fantasy-compute';
 const folder='experiments/agent-fabric-j11/v1/';
 const taskId=process.env.J11_MONITORED_TASK;
 need(taskId==='A'||taskId==='B','unregistered_monitored_task');
-const mission='j11-monitored-20261221-'+taskId.toLowerCase();
+const mission='j11-compact-20261221-'+taskId.toLowerCase();
 const setupCount=taskId==='A'?14:8;
 const rel=folder+'checkpoints/'+mission+'.json';
 const api='https://api.github.com/repos/'+repo;
@@ -67,15 +67,6 @@ if(process.argv[2]==='prepare'){
  const seeded=await write(null,doc);
  need(seeded.status==='written'&&(await precise(seeded.commit_sha))?.blob_sha===seeded.blob_sha,'cannot_seed_or_replay');
  console.log('J11_PUBLIC_EVIDENCE_CHECKPOINT_READY');
- process.exit(0);
-}
-if(process.argv[2]==='recover'){
- const resume=await store.read();
- need(taskId==='B'&&resume.blob_sha==='5ba25c379927cf14d94e67bf8bc6ca8d5fe5652b','exact_pre_provider_recovery_required');
- const identity=resume.document.identity;
- verifyCheckpoint(f,resume.document,identity);
- need(identity.mission_id===mission&&identity.deadline>now()&&resume.document.state.revision===16&&resume.document.state.reserved===8&&resume.document.state.pending===null,'consumed_or_expired_recovery');
- console.log('J11_EXACT_PRE_PROVIDER_CHECKPOINT_RECOVERED');
  process.exit(0);
 }
 need(process.argv[2]==='execute','unknown_execution_mode');
