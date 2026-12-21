@@ -59,11 +59,35 @@ const store={
 const result=await advanceReleaseAssignment({phase,fixture,identity,store,clock:now,
  authorize:i=>i.mission_id===mission&&i.fixture_blob===grant.fixture_blob,
  serviceTurn:async({selector})=>{
-   const reply=await fetch('http://127.0.0.1:8787/j11-once',{method:'POST',redirect:'error',signal:AbortSignal.timeout(50000),
-    headers:{'content-type':'application/json'},body:JSON.stringify(selector)});
-   const b=await reply.arrayBuffer();
-   need(b.byteLength>0&&b.byteLength<4096,'invalid private reply size');
-   return JSON.parse(Buffer.from(b));
+   const fail=code=>{throw Object.assign(new Error('private caller failure'),{code});};
+   let reply;
+   try{reply=await fetch('http://127.0.0.1:8787/j11-once',{method:'POST',redirect:'error',signal:AbortSignal.timeout(50000),
+    headers:{'content-type':'application/json'},body:JSON.stringify(selector)});}
+   catch{fail('loopback_unreachable');}
+   if(!reply.body||reply.headers.get('content-type')!=='application/json')fail('loopback_invalid_type');
+   const reader=reply.body.getReader(), parts=[];
+   let total=0,oversized=false;
+   try{
+    for(;;){
+     const {value,done}=await reader.read();
+     if(done)break;
+     total+=value.length;
+     if(total>=4096){oversized=true;await reader.cancel();break;}
+     parts.push(value);
+    }
+   }catch{fail('loopback_body_unreadable');}
+   finally{reader.releaseLock();}
+   if(oversized||total===0)fail('loopback_invalid_length');
+   let d;
+   try{d=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts,total)));}
+   catch{fail('loopback_parse_failed');}
+   const codes=new Map([[404,['local_route_unavailable']],[400,['j11_selector_rejected']],
+    [409,['j11_replay_denied']],[502,['j11_service_result_invalid','j11_service_result_untrusted']],
+    [503,['private_binding_unavailable','j11_service_transport_unknown']]]);
+   if(d&&typeof d==='object'&&!Array.isArray(d)&&Object.keys(d).length===1&&Object.hasOwn(d,'classification')){
+    fail(codes.get(reply.status)?.includes(d.classification)?d.classification:'loopback_unrecognized_rejection');
+   }
+   return d;
  }});
 console.log('J11_RELEASE_ASSIGNMENT='+JSON.stringify(result));
 if(phase==='intake')need(['assignment_saved','existing'].includes(result.state),'intake incomplete');

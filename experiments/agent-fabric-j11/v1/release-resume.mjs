@@ -10,6 +10,7 @@ const validBlob=x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x);
 const fixtureSchema='agent-fabric.j11.public-release-evidence.v1';
 const observed=['release','assignment'];
 const selector={fixture_blob:RELEASE_EVIDENCE_BLOB,task_id:'H',observed_routes:observed};
+const transportClasses=new Set(['loopback_unreachable','loopback_invalid_type','loopback_invalid_length','loopback_body_unreadable','loopback_parse_failed','local_route_unavailable','j11_replay_denied','j11_selector_rejected','private_binding_unavailable','j11_service_transport_unknown','j11_service_result_invalid','j11_service_result_untrusted','loopback_unrecognized_rejection']);
 const trustedTypes=['candidate_unexecuted','provider_unavailable','rate_limited','format_or_boundary_rejected'];
 export async function advanceReleaseAssignment({phase,fixture:f,identity,store,clock,authorize,serviceTurn}){
  require(f?.schema===fixtureSchema&&identity.fixture_blob===RELEASE_EVIDENCE_BLOB&&identity.max_attempts===3,'wrong release assignment');
@@ -53,10 +54,13 @@ export async function advanceReleaseAssignment({phase,fixture:f,identity,store,c
    if(!permit.dispatch)return status(permit.status);
    const current=await store.read();
    require(current?.blob_sha===r.blob_sha&&equal(candidateSelector(f,identity,r),selector),'reservation changed');
-   let validated;
-   try{validated=admitProviderReply(await serviceTurn({selector,attempt:r.request.attempt}),selector,f);}
-   catch{return status('provider_indeterminate_no_replay');}
-   if(!trustedTypes.includes(validated.status))return status('provider_indeterminate_no_replay');
+   let normalized,validated;
+   try{normalized=await serviceTurn({selector,attempt:r.request.attempt});}
+   catch(err){return status('provider_indeterminate_no_replay',{failure_class:transportClasses.has(err?.code)?err.code:'service_turn_failed'});}
+   try{validated=admitProviderReply(normalized,selector,f);}
+   catch{return status('provider_indeterminate_no_replay',{failure_class:'provider_envelope_rejected'});}
+   if(!trustedTypes.includes(validated.status))return status('provider_indeterminate_no_replay',{
+     failure_class:'provider_transport_or_decode_failure',provider_http_status:validated.http_status});
    // Retain only the validated normalized fields, not arbitrary properties or raw text.
    const {schema,fixture_blob,task_id,observed_routes,model,status:providerStatus,http_status,provider_attempt_upper_bound,prompt_tokens,completion_tokens,elapsed_ms,action,private_input_used,model_action_executed,production_admitted}=validated;
    const reply={schema,fixture_blob,task_id,observed_routes,model,status:providerStatus,http_status,provider_attempt_upper_bound,prompt_tokens,completion_tokens,elapsed_ms,action,private_input_used,model_action_executed,production_admitted};
@@ -67,6 +71,20 @@ export async function advanceReleaseAssignment({phase,fixture:f,identity,store,c
    const checked=await store.read();
    require(saved.status==='written'&&checked?.blob_sha===saved.blob_sha&&equal(checked.document,wanted),'candidate CAS not confirmed, do not replay');
    return status('candidate_saved',{attempt:r.request.attempt});
+ }
+ if(phase==='reconcile'){
+   // A no-provider recovery entry, never a dispatch or a replacement attempt.
+   const pending=before.state.pending;
+   if(receipt || pending?.id!==identity.mission_id+':3' || now<pending.expires)
+     return status('reconciliation_not_eligible');
+   const outcome=await commitTurn({f,identity,store,attempt:pending.id,action:null,now});
+   if(!['expired_attempt_reconciled','already_terminal'].includes(outcome.status))
+     return status('reconciliation_indeterminate');
+   const after=(await store.read()).document;
+   verifyCheckpoint(f,after,identity);
+   const e=after.state.events.at(-1);
+   require(after.state.pending===null&&e?.type==='UNCERTAIN_ATTEMPT'&&e.attempt===pending.id,'uncertain terminal not verified');
+   return status('done',{mission_id:identity.mission_id,terminal:e.type,revision:after.state.revision});
  }
  require(phase==='finish','unknown phase');
  if(!receipt)return status('no_durable_candidate_no_replay');
