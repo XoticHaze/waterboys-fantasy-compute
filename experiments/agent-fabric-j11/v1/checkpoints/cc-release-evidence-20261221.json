@@ -10,11 +10,15 @@
   "state": {
     "schema": "agent-fabric.j11.checkpoint.v1",
     "session_id": "cc-release-evidence-20261221",
-    "revision": 4,
+    "revision": 5,
     "deadline": 1797845053,
     "max_attempts": 3,
-    "reserved": 2,
-    "pending": null,
+    "reserved": 3,
+    "pending": {
+      "id": "cc-release-evidence-20261221:3",
+      "task": "H",
+      "expires": 1797844490
+    },
     "stopped": false,
     "events": [
       {
@@ -38,12 +42,17 @@
         "attempt": "cc-release-evidence-20261221:2",
         "task": "H",
         "evidence": "run-50732511050"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "cc-release-evidence-20261221:3",
+        "task": "H"
       }
     ],
     "tasks": [
       {
         "id": "H",
-        "visits": 2,
+        "visits": 3,
         "observations": [
           {
             "route": "release",
