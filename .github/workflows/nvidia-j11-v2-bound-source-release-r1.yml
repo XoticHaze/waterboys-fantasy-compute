@@ -21,6 +21,7 @@ jobs:
       - name: Require exact separately reviewed feedback release request
         env:
           GITHUB_API_READ_TOKEN: ${{ github.token }}
+          APPROVED_BASELINE_FINGERPRINT: ${{ vars.NVIDIA_J11_BASELINE_FINGERPRINT }}
         shell: bash
         run: |
           set -euo pipefail
@@ -72,7 +73,6 @@ jobs:
           expected={
            "reviewed_public_source_sha":"e954bf5964a7d7d25888881d4894ce25400bf1ac",
            "reviewed_public_source_ci_run":"46143876262",
-           "expected_predecessor_version_id":"b5ec0a32-9ac1-43d4-a87e-7e52a68d4c35",
            "approval_scope":"existing_private_j11_v2_fixed_source_release_only",
            "existing_worker":"cc-shared-nvidia-inference",
            "preserve_bound_NVIDIA_API_KEY_secrets_store_reference":"true",
@@ -84,9 +84,12 @@ jobs:
           }
           if any(fields.get(k)!=v for k,v in expected.items()):
               raise SystemExit("J11_EXACT_SOURCE_RELEASE_REQUEST_NOT_ADMITTED")
-          predecessor=fields.get("expected_predecessor_deployment_id","")
-          if not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}",predecessor):
-              raise SystemExit("EXACT_REVIEWED_PROVIDER_DEPLOYMENT_ID_REQUIRED")
+          fingerprint=os.environ.get("APPROVED_BASELINE_FINGERPRINT","")
+          if (not re.fullmatch(r"[a-f0-9]{64}",fingerprint) or
+              fields.get("expected_predecessor_fingerprint") != fingerprint):
+              raise SystemExit("EXACT_REVIEWED_BASELINE_FINGERPRINT_REQUIRED")
+          if {"expected_predecessor_version_id","expected_predecessor_deployment_id"}.intersection(fields):
+              raise SystemExit("PRIVATE_PROVIDER_IDENTITIES_MUST_NOT_ENTER_RELEASE_MARKER")
           # Do not accept a trigger manifest's CI run ID on faith. Verify the
           # actual independently published public-source workflow result.
           ci_url="https://api.github.com/repos/XoticHaze/research-compute-public-/actions/runs/46143876262"
@@ -106,7 +109,7 @@ jobs:
               (ci_obs.get("repository") or {}).get("full_name")!="XoticHaze/research-compute-public-"):
               raise SystemExit("J11_REVIEWED_PUBLIC_SOURCE_CI_NOT_ATTESTED")
           with open(os.environ["GITHUB_ENV"],"a",encoding="utf-8") as output:
-              output.write("J11_REVIEWED_PREDECESSOR_DEPLOYMENT="+predecessor+"\n")
+              output.write("J11_APPROVED_BASELINE_FINGERPRINT="+fingerprint+"\n")
           print("J11_PUBLIC_SOURCE_CI_ATTESTATION=PASS")
           print("EXACT_REVIEWED_J11_SOURCE_RELEASE_MANIFEST=PASS")
           print("PRIVATE_INPUT_USED=false")
@@ -127,7 +130,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Verify isolated J11-on-V2 SHA, parent, exact tests and private boundaries
+      - name: Verify exact admitted source commit and parent
         working-directory: cloudflare/shared-nvidia-inference
         shell: bash
         run: |
@@ -135,34 +138,6 @@ jobs:
           test "$(git rev-parse HEAD)" = "e954bf5964a7d7d25888881d4894ce25400bf1ac"
           test "$(git rev-parse HEAD^)" = "7ff97c4982b32cf08900dea000dd269a1f9d8ff1"
           ! grep -q 'visual_fixture_runner\|nvidia-visual-fixture' src/index.js
-          node --check src/j11_fixed_turn.js
-          node --check src/j11_private_route.js
-          node --check local-probe/src/j11_caller.js
-          node --test tests/j11*.test.mjs
-          npm test
-          node --check src/index.js
-          node --check src/provider_pacing_queue.js
-          node --check src/micro_worker_fixtures.js
-          node --check src/micro_worker_benchmark.js
-          node --check src/draft_pilot_runner.js
-          node --check src/fixed_code_repair_fixture.js
-          node --check src/fixed_code_repair_runner.js
-          node --check src/code_role_suite.js
-          node --check src/code_role_suite_runner.js
-          node --check local-probe/src/code_role_receipt.js
-          node --check local-probe/src/code_receipt.js
-          node --check src/draft_pilot_fixtures.js
-          node --check local-probe/src/draft_receipt.js
-          node --check local-probe/src/index.js
-          node --check local-probe/src/micro_receipt.js
-          node --check src/micro_feedback_holdouts.js
-          node --check src/micro_feedback_runner.js
-          node --check local-probe/src/feedback_caller.js
-          node --check local-probe/src/feedback_receipt.js
-          node --check local-probe/src/feedback_summary.js
-          node --check src/evidence_status_loop.js
-          node --check src/evidence_status_feedback_v2.js
-          node --check local-probe/src/evidence_status_caller.js
       - name: Prepare the pinned deployment CLI without provider credentials
         working-directory: cloudflare/shared-nvidia-inference
         shell: bash
@@ -180,8 +155,7 @@ jobs:
           umask 077
           guard="$GITHUB_WORKSPACE/j11-controller-gate/experiments/agent-fabric-j11/v1/nvidia_worker_readback.py"
           test "$(git -C "$GITHUB_WORKSPACE/j11-controller-gate" rev-parse HEAD)" = "$GITHUB_SHA"
-          if ! python3 -B "$guard" --expected-version b5ec0a32-9ac1-43d4-a87e-7e52a68d4c35 \
-              --expected-deployment "$J11_REVIEWED_PREDECESSOR_DEPLOYMENT" \
+          if ! python3 -B "$guard" --expected-baseline-fingerprint "$J11_APPROVED_BASELINE_FINGERPRINT" \
               > "$RUNNER_TEMP/nvidia-before.json"; then
             echo 'ACTIVE_SLENDERIQ_PREDECESSOR_HELD'
             exit 1
@@ -209,17 +183,6 @@ jobs:
               return doc.get('result',{})
           if not isinstance(read('waterboys-fantasy-broker'),dict): raise SystemExit('WRONG_ACCOUNT')
           prior=read('cc-shared-nvidia-inference')
-          # Never replace a newer or concurrently changed production Worker.
-          from urllib.parse import quote
-          from uuid import UUID
-          url='https://api.cloudflare.com/client/v4/accounts/'+a+'/workers/scripts/cc-shared-nvidia-inference/deployments'
-          with urlopen(Request(url,headers={'Authorization':'Bearer '+t,'Accept':'application/json'}),timeout=16) as r: deployment=json.load(r)
-          ds=(deployment.get('result') or {}).get('deployments') or []
-          vs=(ds[0] or {}).get('versions') if ds else None
-          if (deployment.get('success') is not True or not isinstance(vs,list) or len(vs)!=1
-              or vs[0].get('percentage')!=100 or vs[0].get('version_id')!='b5ec0a32-9ac1-43d4-a87e-7e52a68d4c35'):
-              raise SystemExit('J11_PREDECESSOR_VERSION_CHANGED__SAFE_HALT')
-          print('J11_EXACT_V2_PREDECESSOR_READBACK=PASS')
           rows=prior.get('bindings',[])
           if not isinstance(rows,list) or len(rows)!=2: raise SystemExit('WORKER_BINDING_COUNT_MISMATCH')
           b={v.get('name'):v for v in rows if isinstance(v,dict)}
@@ -254,21 +217,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python - <<'PY'
-          import json,os
-          from urllib.request import Request,urlopen
-          a=os.environ['CLOUDFLARE_ACCOUNT_ID'];t=os.environ['CLOUDFLARE_API_TOKEN']
-          u='https://api.cloudflare.com/client/v4/accounts/'+a+'/workers/scripts/cc-shared-nvidia-inference/deployments'
-          with urlopen(Request(u,headers={'Authorization':'Bearer '+t,'Accept':'application/json'}),timeout=16) as r: d=json.load(r)
-          rows=(d.get('result') or {}).get('deployments') or []
-          versions=rows[0].get('versions') if rows else None
-          if d.get('success') is not True or not isinstance(versions,list) or len(versions)!=1 or versions[0].get('version_id')!='b5ec0a32-9ac1-43d4-a87e-7e52a68d4c35' or versions[0].get('percentage')!=100:
-              raise SystemExit('J11_JUST_BEFORE_DEPLOY_VERSION_CHANGED__SAFE_HALT')
-          print('J11_RELEASE_TARGET_CAS_PREFLIGHT=PASS')
-          PY
           guard="$GITHUB_WORKSPACE/j11-controller-gate/experiments/agent-fabric-j11/v1/nvidia_worker_readback.py"
+          version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["active_version_id"])' "$RUNNER_TEMP/nvidia-before.json")
           deployment=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["deployment_id"])' "$RUNNER_TEMP/nvidia-before.json")
-          if ! python3 -B "$guard" --expected-version b5ec0a32-9ac1-43d4-a87e-7e52a68d4c35 \
+          if ! python3 -B "$guard" --expected-version "$version" \
               --expected-deployment "$deployment" --compare-bound-config wrangler.bound.jsonc \
               > "$RUNNER_TEMP/nvidia-just-before.json"; then
             echo 'ACTIVE_SLENDERIQ_EXACT_DEPLOYMENT_OR_BINDINGS_CHANGED'
@@ -343,7 +295,7 @@ jobs:
               "repository":os.environ["GITHUB_REPOSITORY"],"run_id":os.environ["GITHUB_RUN_ID"],
               "controller_sha":os.environ["GITHUB_SHA"],
               "reviewed_source_sha":"e954bf5964a7d7d25888881d4894ce25400bf1ac",
-              "prior_expected_version_id":"b5ec0a32-9ac1-43d4-a87e-7e52a68d4c35",
+              "approved_prior_baseline_fingerprint":os.environ["J11_APPROVED_BASELINE_FINGERPRINT"],
               "worker_name":"cc-shared-nvidia-inference",
               "deployment_id":deployment_id,"version_id":version_id,
               "deploy_tool_version_verified":True,

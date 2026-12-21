@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 import json
+from hashlib import sha256
 import os
 from pathlib import Path
 import re
@@ -163,6 +164,8 @@ def main():
     args.add_argument("--expected-deployment")
     args.add_argument("--compare-bound-config")
     args.add_argument("--redact-identities", action="store_true")
+    args.add_argument("--publish-baseline-fingerprint", action="store_true")
+    args.add_argument("--expected-baseline-fingerprint")
     ns = args.parse_args()
     out = {"schema": "commandcenter.nvidia_worker_readonly.v1",
            "observed_utc": datetime.now(timezone.utc).isoformat(),
@@ -172,15 +175,27 @@ def main():
         if any(c is not None and not uuid(c) for c in
                (ns.expected_version, ns.expected_deployment)):
             raise Held("INVALID_EXPECTED_IDENTITY")
+        if ns.publish_baseline_fingerprint and (not ns.redact_identities or ns.expected_version or ns.expected_deployment
+                                                or ns.expected_baseline_fingerprint):
+            raise Held("BASELINE_AUDIT_MUST_BE_REDACTED_UNCONDITIONED")
+        if ns.expected_baseline_fingerprint is not None and not re.fullmatch(r"[a-f0-9]{64}", ns.expected_baseline_fingerprint):
+            raise Held("EXPECTED_BASELINE_FINGERPRINT_INVALID")
         if os.environ.get("CLOUDFLARE_ACCOUNT_ID") != ACCOUNT:
             raise Held("EXACT_EXISTING_ACCOUNT_NOT_SELECTED")
         token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
         if not token or len(token) > 2048 or not token.isascii() or any(
              not 33 <= ord(ch) <= 126 for ch in token):
             raise Held("EXISTING_EXECUTOR_IDENTITY_NOT_AVAILABLE")
-        out.update(inspect(fixed_get(token, build_opener(NoRedirect())),
-                           ns.expected_version, ns.expected_deployment,
-                           bound_store(ns.compare_bound_config) if ns.compare_bound_config else None))
+        seen = inspect(fixed_get(token, build_opener(NoRedirect())),
+                       ns.expected_version, ns.expected_deployment,
+                       bound_store(ns.compare_bound_config) if ns.compare_bound_config else None)
+        fingerprint = sha256("|".join(("CC_NVIDIA_J11_BASELINE_V1", ACCOUNT, WORKER,
+                            seen["deployment_id"], seen["active_version_id"])).encode("ascii")).hexdigest()
+        if ns.expected_baseline_fingerprint is not None and fingerprint != ns.expected_baseline_fingerprint:
+            raise Held("LIVE_BASELINE_DIFFERS_FROM_EXACT_RELEASE_REQUEST")
+        out.update(seen)
+        if ns.publish_baseline_fingerprint:
+            out["baseline_fingerprint"] = fingerprint
         if ns.redact_identities:
             del out["deployment_id"]
             del out["active_version_id"]

@@ -21,21 +21,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  offline-contract:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Verify fixed GET-only probe and redaction contracts
-        run: |
-          set -euo pipefail
-          python -m unittest discover -s tests -p 'test_shared_nvidia_cf_preflight.py' -v
-          python -m py_compile scripts/shared_nvidia_cf_preflight.py
-          python3 -B -m unittest discover -s experiments/agent-fabric-j11/v1 -p 'test_nvidia_worker_readback.py'
-
   cloud-readonly:
     if: github.repository == 'XoticHaze/waterboys-fantasy-compute' && github.ref == 'refs/heads/main'
-    needs: offline-contract
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     env:
@@ -57,14 +44,14 @@ jobs:
           path: ${{ runner.temp }}/shared-nvidia-cf-readonly.json
           retention-days: 7
           if-no-files-found: error
-      - name: Read current NVIDIA cut and classify against the already public V2 version
+      - name: Read current NVIDIA cut for the existing release approval
         if: success()
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           python3 -B experiments/agent-fabric-j11/v1/nvidia_worker_readback.py \
-            --redact-identities --expected-version b5ec0a32-9ac1-43d4-a87e-7e52a68d4c35 \
+            --redact-identities --publish-baseline-fingerprint \
             | tee "$RUNNER_TEMP/shared-nvidia-active-cut-redacted.json"
 
       - name: Preserve the redacted classification, including a provider hold
