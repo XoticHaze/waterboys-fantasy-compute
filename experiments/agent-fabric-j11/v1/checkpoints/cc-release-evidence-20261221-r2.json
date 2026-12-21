@@ -1,0 +1,77 @@
+{
+  "schema": "agent-fabric.j11.durable_checkpoint.v1",
+  "identity": {
+    "mission_id": "cc-release-evidence-20261221-r2",
+    "fixture_blob": "f85513330977851f7d199ede81a1d1640f13037d",
+    "controller_blob": "93029ee7adb2b205b6d73e9f2402cf9ce0351d5d",
+    "deadline": 1797852709,
+    "max_attempts": 3
+  },
+  "state": {
+    "schema": "agent-fabric.j11.checkpoint.v1",
+    "session_id": "cc-release-evidence-20261221-r2",
+    "revision": 4,
+    "deadline": 1797852709,
+    "max_attempts": 3,
+    "reserved": 2,
+    "pending": null,
+    "stopped": false,
+    "events": [
+      {
+        "type": "RESERVED",
+        "attempt": "cc-release-evidence-20261221-r2:1",
+        "task": "H"
+      },
+      {
+        "type": "READ",
+        "attempt": "cc-release-evidence-20261221-r2:1",
+        "task": "H",
+        "evidence": "run-50732419410"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "cc-release-evidence-20261221-r2:2",
+        "task": "H"
+      },
+      {
+        "type": "READ",
+        "attempt": "cc-release-evidence-20261221-r2:2",
+        "task": "H",
+        "evidence": "run-50732511050"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "H",
+        "visits": 2,
+        "observations": [
+          {
+            "route": "release",
+            "record": {
+              "id": "run-50732419410",
+              "repo": "XoticHaze/waterboys-fantasy-compute",
+              "run": 50732419410,
+              "job": 156549155461,
+              "conclusion": "success",
+              "observed": "The exact deployment and disabled diagnostic were verified.",
+              "shows_independent_restart": false
+            }
+          },
+          {
+            "route": "assignment",
+            "record": {
+              "id": "run-50732511050",
+              "repo": "XoticHaze/waterboys-fantasy-compute",
+              "run": 50732511050,
+              "job": 156549449600,
+              "conclusion": "success",
+              "observed": "A fixed monitored assignment persisted its result and restored protections.",
+              "shows_independent_restart": false
+            }
+          }
+        ],
+        "accepted": null
+      }
+    ]
+  }
+}
