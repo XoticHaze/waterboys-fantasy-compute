@@ -25,12 +25,14 @@ jobs:
     if: github.repository == 'XoticHaze/waterboys-fantasy-compute' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Read only existing ordinary account and Secrets Store metadata
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         shell: bash
         run: |
           set -euo pipefail
@@ -45,6 +47,9 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Read current NVIDIA cut for the existing release approval
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         if: success()
         shell: bash
         run: |
