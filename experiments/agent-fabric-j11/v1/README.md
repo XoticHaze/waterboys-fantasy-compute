@@ -58,3 +58,9 @@ A thrown post-provider checkpoint callback returns a typed stop/reconcile receip
 turn, provider permission or successful task. The fault-injection regression uses
 actual local atomic replacement around public fictional data, not Cloudflare,
 NVIDIA inference, GitHub live execution or a scheduled production worker.
+
+### Recovered checkpoint consistency
+
+Recovery now derives observations, visits, completion evidence, leases and stop state from the existing event sequence before using the persisted progress view. A read may only add the exact observed fixture record for its task; accepted evidence must already be present in prior READ events. The revision equals the number of transitions, and the currently open lease, if any, must be the only one. The existing controller's historical checkpoint remains readable without migration.
+
+A rejected reservation-stage read returns a typed reconcile stop, with no provider invocation or progress credited. This change neither adds credentials or admission nor enables a Worker, retries a reservation, or claims acceptance of live data. The private binding's one-use budget and independent install prerequisites remain unchanged.

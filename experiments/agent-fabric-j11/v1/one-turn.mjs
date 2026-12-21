@@ -85,14 +85,20 @@ export async function runOneTurn({f,identity,store,now,leaseSeconds=90,
     typeof postTurnNow==='function',
     'trusted_host_interfaces_required');
   let budgetHeld=false;
-  const reserve=await reserveTurn({f,identity,store,now,leaseSeconds,
+  let reserve;
+  try{reserve=await reserveTurn({f,identity,store,now,leaseSeconds,
     admission:async()=>{
       if(await routeAdmitted(identity,now)!==true)return false;
       if(await budgetAdmitted({mission_id:identity.mission_id,
          task_fixture_blob:FIXTURE_BLOB,model:FIXED_MODEL,
          max_calls:1,max_completion_tokens:512,free_only:true})!==true){budgetHeld=true;return false;}
       return true;
-    }});
+    }});}catch{
+      // A rejected recovered checkpoint or interrupted reservation is not a
+      // new attempt. Never continue into selector construction or dispatch.
+      return {schema:'agent-fabric.j11.turn_outcome.v1',status:'reservation_indeterminate_reconcile',
+        dispatch:false,provider_calls:0,accepted_tasks:null,receipt:null,stop_this_pass:true};
+    }
   if(reserve?.status!=='reserved'||reserve.dispatch!==true)
     return {schema:'agent-fabric.j11.turn_outcome.v1',status:budgetHeld?'account_budget_held':reserve?.status||'not_reserved',
       dispatch:false,provider_calls:0,accepted_tasks:null,receipt:null};

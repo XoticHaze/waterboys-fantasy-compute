@@ -8,7 +8,7 @@ const ID=/^[a-zA-Z0-9_-]{1,80}$/;
 function need(ok,why){if(!ok)throw Error(why);}
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const clone=x=>JSON.parse(JSON.stringify(x));
-const keys=(x,k)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
+const keys=(x,k)=>{const want=k.split(",");return x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===want.length&&want.every(key=>Object.hasOwn(x,key));};
 export function makeCheckpoint(f,identity,now){
  need(keys(identity,"mission_id,fixture_blob,controller_blob,deadline,max_attempts")&&ID.test(identity.mission_id)&&SHA.test(identity.fixture_blob)&&SHA.test(identity.controller_blob),"identity");
  need(Number.isSafeInteger(now)&&Number.isSafeInteger(identity.deadline)&&identity.deadline>now&&identity.deadline-now<=18000&&Number.isSafeInteger(identity.max_attempts)&&identity.max_attempts>=1&&identity.max_attempts<=1000,"session_bounds");
@@ -19,26 +19,66 @@ export function verifyCheckpoint(f,d,identity){
  const s=d.state;
  need(s?.schema==="agent-fabric.j11.checkpoint.v1"&&s.session_id===identity.mission_id&&s.deadline===identity.deadline&&s.max_attempts===identity.max_attempts&&Number.isSafeInteger(s.revision)&&s.revision>=0&&Number.isSafeInteger(s.reserved)&&s.reserved>=0&&s.reserved<=s.max_attempts&&Array.isArray(s.tasks)&&Array.isArray(s.events)&&typeof s.stopped==="boolean","checkpoint_shape");
  need(s.tasks.length===f.tasks.length&&s.tasks.every((t,i)=>t.id===f.tasks[i].id&&Number.isSafeInteger(t.visits)&&t.visits>=0&&Array.isArray(t.observations)),"task_identity");
- const ids=new Set(),open=new Map(),accepted=new Map();
+ // Rebuild materialized progress from the immutable turn history. Historical
+ // checkpoint schema and event definitions are unchanged. Do not infer
+ // observations or completions exclusively from the recovered summary.
+ need(s.revision===s.events.length&&s.events.length<=s.max_attempts*2,
+   "history_revision");
+ const journal=new Map(f.tasks.map(t=>[t.id,{source:t,visits:0,observations:[],accepted:null}]));
+ let open=null,serial=0,stopped=false;
  for(const e of s.events){
-  need(e&&f.tasks.some(t=>t.id===e.task)&&typeof e.attempt==="string","event_identity");
-  if(e.type==="RESERVED"){need(!ids.has(e.attempt)&&e.attempt===s.session_id+":"+(ids.size+1),"reservation_replay");ids.add(e.attempt);open.set(e.attempt,e.task);}
-  else {
-   need(['READ','ACCEPTED','REJECTED','BOUNDARY_VIOLATION','DUPLICATE_READ',
+  need(e&&typeof e.attempt==="string"&&journal.has(e.task),"event_identity");
+  const task=journal.get(e.task);
+  need(!stopped,"history_event_after_stop");
+  if(e.type==="RESERVED"){
+   need(keys(e,"type,attempt,task"),"history_event_fields");
+   need(open===null,"history_overlapping_lease");
+   need(e.attempt===s.session_id+":"+(++serial)&&task.accepted===null,"reservation_replay");
+   open=e;task.visits++;
+   continue;
+  }
+  need(['READ','ACCEPTED','REJECTED','BOUNDARY_VIOLATION','DUPLICATE_READ',
      'UNBOUND_EVIDENCE','WRONG_DISPOSITION','YIELD','UNCERTAIN_ATTEMPT',
      'PROVIDER_HELD'].includes(e.type),'unknown_terminal_event');
-   if(e.type==='PROVIDER_HELD')
-     need(s.stopped===true&&['rate_limited','provider_unavailable'].includes(e.reason),
-       'provider_hold_invalid');
-   need(open.get(e.attempt)===e.task,"terminal_without_reservation");open.delete(e.attempt);if(e.type==="ACCEPTED"){need(!accepted.has(e.task),"duplicate_accept");accepted.set(e.task,e.attempt);}}
+  const efields=e.type==='READ'?"type,attempt,task,evidence":
+    e.type==='PROVIDER_HELD'?"type,attempt,task,reason":"type,attempt,task";
+  need(keys(e,efields),"history_event_fields");
+  need(open?.attempt===e.attempt&&open.task===e.task,"terminal_without_reservation");
+  open=null;
+  if(e.type==='READ'){
+   const matches=task.source.routes.filter(r=>r.record.id===e.evidence);
+   need(matches.length===1&&!task.observations.some(o=>o.route===matches[0].id),
+     "history_read_evidence");
+   const [route]=matches;
+   task.observations.push({route:route.id,record:route.record});
+  }
+  if(e.type==='ACCEPTED'){
+   need(task.accepted===null,"duplicate_accept");
+   const evidence=[...task.source.gold.evidence].sort();
+   need(evidence.every(id=>task.observations.some(o=>o.record.id===id)),
+     "history_accept_before_read");
+   task.accepted={state:task.source.gold.state,evidence,attempt:e.attempt};
+  }
+  if(e.type==='PROVIDER_HELD')
+    need(['rate_limited','provider_unavailable'].includes(e.reason),'provider_hold_invalid');
+  if(e.type==='PROVIDER_HELD'||e.type==='BOUNDARY_VIOLATION')stopped=true;
  }
- need(ids.size===s.reserved&&s.tasks.reduce((n,t)=>n+t.visits,0)===s.reserved&&open.size===(s.pending?1:0),"reservation_count");
- if(s.pending)need(open.get(s.pending.id)===s.pending.task&&Number.isSafeInteger(s.pending.expires)&&s.pending.expires<=s.deadline,"pending_identity");
- for(let i=0;i<s.tasks.length;i++){
-  const t=s.tasks[i],source=f.tasks[i],observed=new Set();
-  for(const o of t.observations){const r=source.routes.find(r=>r.id===o.route);need(r&&!observed.has(o.route)&&eq(o.record,r.record),"observation_identity");observed.add(o.route);}
-  if(t.accepted)need(accepted.get(t.id)===t.accepted.attempt&&t.accepted.state===source.gold.state&&eq([...t.accepted.evidence].sort(),[...source.gold.evidence].sort())&&t.accepted.evidence.every(id=>t.observations.some(o=>o.record.id===id)),"accepted_evidence");
-  else need(!accepted.has(t.id),"missing_accepted_result");
+ need(stopped===s.stopped,"history_stop");
+ need(serial===s.reserved&&!!open===!!s.pending,"reservation_count");
+ if(open)need(keys(s.pending,"id,task,expires")&&open.attempt===s.pending.id&&
+   open.task===s.pending.task&&Number.isSafeInteger(s.pending.expires)&&
+   s.pending.expires<=s.deadline,"pending_identity");
+ else need(s.pending===null,"pending_identity");
+ for(const t of s.tasks){
+  const expected=journal.get(t.id);
+  need(t.visits===expected.visits,"history_task_visits");
+  need(eq(t.observations,expected.observations),"history_task_observations");
+  if(expected.accepted){
+   need(keys(t.accepted,"state,evidence,attempt")&&
+     t.accepted.attempt===expected.accepted.attempt&&
+     t.accepted.state===expected.accepted.state&&
+     eq(t.accepted.evidence,expected.accepted.evidence),"accepted_evidence");
+  }else need(t.accepted===null,"missing_accepted_result");
  }
  return d;
 }
