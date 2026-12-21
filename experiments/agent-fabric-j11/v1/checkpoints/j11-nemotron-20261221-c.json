@@ -10,11 +10,15 @@
   "state": {
     "schema": "agent-fabric.j11.checkpoint.v1",
     "session_id": "j11-nemotron-20261221-c",
-    "revision": 18,
+    "revision": 19,
     "deadline": 1797830244,
     "max_attempts": 10,
-    "reserved": 9,
-    "pending": null,
+    "reserved": 10,
+    "pending": {
+      "id": "j11-nemotron-20261221-c:10",
+      "task": "C",
+      "expires": 1797829440
+    },
     "stopped": false,
     "events": [
       {
@@ -114,6 +118,11 @@
         "type": "YIELD",
         "attempt": "j11-nemotron-20261221-c:9",
         "task": "B"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:10",
+        "task": "C"
       }
     ],
     "tasks": [
@@ -163,7 +172,7 @@
       },
       {
         "id": "C",
-        "visits": 1,
+        "visits": 2,
         "observations": [
           {
             "route": "rescue",
