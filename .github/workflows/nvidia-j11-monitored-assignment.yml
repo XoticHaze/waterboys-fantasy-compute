@@ -2,7 +2,7 @@ name: NVIDIA J11 Monitored Live Assignment
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_monitored_assignment_20261221_b_resume.json']
+    paths: ['ops/nvidia_j11_monitored_assignment_20261221_b_code_resume.json']
 permissions:
   contents: write
 concurrency:
@@ -39,7 +39,7 @@ jobs:
           from urllib.error import HTTPError
           repo='XoticHaze/waterboys-fantasy-compute'
           api='https://api.github.com/repos/'+repo
-          path='ops/nvidia_j11_monitored_assignment_20261221_b_resume.json'
+          path='ops/nvidia_j11_monitored_assignment_20261221_b_code_resume.json'
           task='B'
           spec=json.loads(Path(path).read_text())
           assert set(spec)=={'schema','mission','run_mode','source_release','expires_utc'}
@@ -86,8 +86,9 @@ jobs:
           PYTHONPATH=experiments/agent-fabric-j11/v1 python - <<'PY'
           from datetime import datetime
           import os
-          from urllib.request import build_opener
-          from nvidia_worker_readback import ACCOUNT, NoRedirect, fixed_get, inspect
+          import base64,hashlib,json,re
+          from urllib.request import build_opener,Request
+          from nvidia_worker_readback import ACCOUNT, WORKER, NoRedirect, fixed_get, inspect
           assert os.environ['CLOUDFLARE_ACCOUNT_ID']==ACCOUNT
           get=fixed_get(os.environ['CLOUDFLARE_API_TOKEN'],build_opener(NoRedirect()))
           before=inspect(get)
@@ -99,13 +100,32 @@ jobs:
           release=[d for d in rows if lower <= datetime.fromisoformat(d['created_on'].replace('Z','+00:00')) <= upper]
           assert len(release)==1 and len(release[0]['versions'])==1 and release[0]['versions'][0]['percentage']==100,'exact_source_release_anchor_missing'
           old_id=release[0]['versions'][0]['version_id']
-          def script_hash(vid):
-              version=get('versions/'+vid)
-              assert version['id']==vid
-              result=version['resources']['script']['etag']
-              assert isinstance(result,str) and len(result)==64 and all(c in '0123456789abcdef' for c in result),'source_digest_unverified'
-              return result
-          assert script_hash(old_id)==script_hash(before['active_version_id']),'active_code_differs_from_verified_release'
+          def modules(vid):
+              assert re.fullmatch(r'[a-f0-9-]{36}',vid)
+              u=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/workers/{WORKER}/versions/{vid}?include=modules'
+              req=Request(u,headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Accept':'application/json'})
+              try:
+                  with build_opener(NoRedirect()).open(req,timeout=15) as response:
+                      raw=response.read(8*1024*1024+1)
+              except Exception:
+                  raise SystemExit('EXACT_PROVIDER_MODULE_READ_UNAVAILABLE') from None
+              assert len(raw)<=8*1024*1024,'provider_module_response_too_large'
+              body=json.loads(raw)
+              v=body['result']
+              assert body.get('success') is True and v['id']==vid
+              main=v['main_module']
+              rows=v['modules']
+              assert isinstance(rows,list) and 1<=len(rows)<=64
+              manifest={}
+              for m in rows:
+                  name=m['name']
+                  assert isinstance(name,str) and name not in manifest
+                  blob=base64.b64decode(m['content_base64'],validate=True)
+                  assert blob and len(blob)<=4*1024*1024
+                  manifest[name]=(m['content_type'],hashlib.sha256(blob).hexdigest())
+              assert main in manifest
+              return (main,manifest)
+          assert modules(old_id)==modules(before['active_version_id']),'active_module_bytes_differ_from_verified_release'
           last=get('deployments')['deployments'][0]
           assert last['id']==before['deployment_id'],'worker_moved_during_source_check'
           print('J11_RELEASE_CODE_IDENTITY_PRESERVED_AFTER_FLAG_RESTORE')
