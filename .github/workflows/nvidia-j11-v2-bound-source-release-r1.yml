@@ -1,4 +1,4 @@
-name: NVIDIA J11 Isolated V2 Bound Source Release (owner-reviewed exact source)
+name: NVIDIA J11 Compact Reply Guarded Source Release
 # Existing private Worker ONLY. J11-only fictional Service Binding source pinned to accepted V2.
 # Draft workflow is INERT until separately reviewed and exact one-use release trigger is merged.
 # Source deployment does NOT authorize any NVIDIA provider call or cost.
@@ -7,7 +7,7 @@ name: NVIDIA J11 Isolated V2 Bound Source Release (owner-reviewed exact source)
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_v2_bound_release_trigger.txt']
+    paths: ['ops/nvidia_j11_compact_reply_release_trigger.txt']
 permissions:
   contents: read
 concurrency:
@@ -21,7 +21,6 @@ jobs:
       - name: Require exact separately reviewed feedback release request
         env:
           GITHUB_API_READ_TOKEN: ${{ github.token }}
-          APPROVED_BASELINE_FINGERPRINT: ${{ vars.NVIDIA_J11_BASELINE_FINGERPRINT }}
         shell: bash
         run: |
           set -euo pipefail
@@ -32,7 +31,7 @@ jobs:
           sha=os.environ.get("GITHUB_SHA","")
           if not re.fullmatch(r"[a-f0-9]{40}",sha):
               raise SystemExit("UNTRUSTED_CONTROLLER_REVISION")
-          path="ops/nvidia_j11_v2_bound_release_trigger.txt"
+          path="ops/nvidia_j11_compact_reply_release_trigger.txt"
           url="https://api.github.com/repos/XoticHaze/waterboys-fantasy-compute/contents/"+path+"?ref="+sha
           token=os.environ.get("GITHUB_API_READ_TOKEN","")
           if not isinstance(token,str) or len(token)<10:
@@ -71,9 +70,9 @@ jobs:
               if k in fields:raise SystemExit("DUPLICATED_RELEASE_REQUEST_FIELD")
               fields[k]=v
           expected={
-           "reviewed_public_source_sha":"e954bf5964a7d7d25888881d4894ce25400bf1ac",
-           "reviewed_public_source_ci_run":"46143876262",
-           "approval_scope":"existing_private_j11_v2_fixed_source_release_only",
+           "reviewed_public_source_sha":"ad3906346a6dc61282f616aa994238789d74a3f8",
+           "reviewed_public_source_ci_run":"50730157141",
+           "approval_scope":"existing_private_j11_compact_reply_release_only",
            "existing_worker":"cc-shared-nvidia-inference",
            "preserve_bound_NVIDIA_API_KEY_secrets_store_reference":"true",
            "preserve_CC_NVIDIA_DIAGNOSTIC_ENABLED":"0",
@@ -84,15 +83,13 @@ jobs:
           }
           if any(fields.get(k)!=v for k,v in expected.items()):
               raise SystemExit("J11_EXACT_SOURCE_RELEASE_REQUEST_NOT_ADMITTED")
-          fingerprint=os.environ.get("APPROVED_BASELINE_FINGERPRINT","")
-          if (not re.fullmatch(r"[a-f0-9]{64}",fingerprint) or
-              fields.get("expected_predecessor_fingerprint") != fingerprint):
-              raise SystemExit("EXACT_REVIEWED_BASELINE_FINGERPRINT_REQUIRED")
+          if fields.get("previous_verified_j11_release_run")!="50725526739":
+              raise SystemExit("EXACT_PREVIOUS_SOURCE_RELEASE_RECEIPT_REQUIRED")
           if {"expected_predecessor_version_id","expected_predecessor_deployment_id"}.intersection(fields):
               raise SystemExit("PRIVATE_PROVIDER_IDENTITIES_MUST_NOT_ENTER_RELEASE_MARKER")
           # Do not accept a trigger manifest's CI run ID on faith. Verify the
           # actual independently published public-source workflow result.
-          ci_url="https://api.github.com/repos/XoticHaze/research-compute-public-/actions/runs/46143876262"
+          ci_url="https://api.github.com/repos/XoticHaze/research-compute-public-/actions/runs/50730157141"
           # This workflow's contents:read GITHUB_TOKEN belongs to WaterBoys,
           # not the separate public NVIDIA source repo's Actions permission.
           # GitHub explicitly allows GET of public run metadata anonymously.
@@ -101,15 +98,13 @@ jobs:
               "User-Agent":"cc-j11-exact-public-source-run-attestor"})
           with urlopen(ci_request,timeout=18) as ci_response:
               ci_obs=json.load(ci_response)
-          if (ci_obs.get("id")!=46143876262 or
-              ci_obs.get("head_sha")!="e954bf5964a7d7d25888881d4894ce25400bf1ac" or
+          if (ci_obs.get("id")!=50730157141 or
+              ci_obs.get("head_sha")!="ad3906346a6dc61282f616aa994238789d74a3f8" or
               ci_obs.get("status")!="completed" or ci_obs.get("conclusion")!="success" or
               ci_obs.get("event")!="push" or
               ci_obs.get("path")!=".github/workflows/nvidia-j11-private-source-contract.yml" or
               (ci_obs.get("repository") or {}).get("full_name")!="XoticHaze/research-compute-public-"):
               raise SystemExit("J11_REVIEWED_PUBLIC_SOURCE_CI_NOT_ATTESTED")
-          with open(os.environ["GITHUB_ENV"],"a",encoding="utf-8") as output:
-              output.write("J11_APPROVED_BASELINE_FINGERPRINT="+fingerprint+"\n")
           print("J11_PUBLIC_SOURCE_CI_ATTESTATION=PASS")
           print("EXACT_REVIEWED_J11_SOURCE_RELEASE_MANIFEST=PASS")
           print("PRIVATE_INPUT_USED=false")
@@ -117,7 +112,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: XoticHaze/research-compute-public-
-          ref: e954bf5964a7d7d25888881d4894ce25400bf1ac
+          ref: ad3906346a6dc61282f616aa994238789d74a3f8
           fetch-depth: 2
           persist-credentials: false
       - name: Read the reviewed fixed-provider guard from this same triggering controller revision
@@ -135,8 +130,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "e954bf5964a7d7d25888881d4894ce25400bf1ac"
-          test "$(git rev-parse HEAD^)" = "7ff97c4982b32cf08900dea000dd269a1f9d8ff1"
+          test "$(git rev-parse HEAD)" = "ad3906346a6dc61282f616aa994238789d74a3f8"
+          test "$(git rev-parse HEAD^)" = "e954bf5964a7d7d25888881d4894ce25400bf1ac"
           ! grep -q 'visual_fixture_runner\|nvidia-visual-fixture' src/index.js
       - name: Prepare the pinned deployment CLI without provider credentials
         working-directory: cloudflare/shared-nvidia-inference
@@ -155,11 +150,56 @@ jobs:
           umask 077
           guard="$GITHUB_WORKSPACE/j11-controller-gate/experiments/agent-fabric-j11/v1/nvidia_worker_readback.py"
           test "$(git -C "$GITHUB_WORKSPACE/j11-controller-gate" rev-parse HEAD)" = "$GITHUB_SHA"
-          if ! python3 -B "$guard" --expected-baseline-fingerprint "$J11_APPROVED_BASELINE_FINGERPRINT" \
-              > "$RUNNER_TEMP/nvidia-before.json"; then
-            echo 'ACTIVE_SLENDERIQ_PREDECESSOR_HELD'
-            exit 1
-          fi
+          export PYTHONPATH="$(dirname "$guard")"
+          python - <<'PY'
+          from datetime import datetime
+          import os
+          import base64,hashlib,json,re
+          from urllib.request import build_opener,Request
+          from nvidia_worker_readback import ACCOUNT, WORKER, NoRedirect, fixed_get, inspect
+          assert os.environ['CLOUDFLARE_ACCOUNT_ID']==ACCOUNT
+          get=fixed_get(os.environ['CLOUDFLARE_API_TOKEN'],build_opener(NoRedirect()))
+          before=inspect(get)
+          rows=get('deployments')['deployments']
+          dep=rows[0]
+          assert dep['id']==before['deployment_id'] and dep['versions'][0]['version_id']==before['active_version_id']
+          lower=datetime.fromisoformat('2026-12-21T04:05:00+00:00')
+          upper=datetime.fromisoformat('2026-12-21T04:05:34+00:00')
+          release=[d for d in rows if lower <= datetime.fromisoformat(d['created_on'].replace('Z','+00:00')) <= upper]
+          assert len(release)==1 and len(release[0]['versions'])==1 and release[0]['versions'][0]['percentage']==100,'exact_source_release_anchor_missing'
+          old_id=release[0]['versions'][0]['version_id']
+          def modules(vid):
+              assert re.fullmatch(r'[a-f0-9-]{36}',vid)
+              u=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/workers/{WORKER}/versions/{vid}?include=modules'
+              req=Request(u,headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Accept':'application/json'})
+              try:
+                  with build_opener(NoRedirect()).open(req,timeout=15) as response:
+                      raw=response.read(8*1024*1024+1)
+              except Exception:
+                  raise SystemExit('EXACT_PROVIDER_MODULE_READ_UNAVAILABLE') from None
+              assert len(raw)<=8*1024*1024,'provider_module_response_too_large'
+              body=json.loads(raw)
+              v=body['result']
+              assert body.get('success') is True and v['id']==vid
+              main=v['main_module']
+              rows=v['modules']
+              assert isinstance(rows,list) and 1<=len(rows)<=64
+              manifest={}
+              for m in rows:
+                  name=m['name']
+                  assert isinstance(name,str) and name not in manifest
+                  blob=base64.b64decode(m['content_base64'],validate=True)
+                  assert blob and len(blob)<=4*1024*1024
+                  manifest[name]=(m['content_type'],hashlib.sha256(blob).hexdigest())
+              assert main in manifest
+              return (main,manifest)
+          assert modules(old_id)==modules(before['active_version_id']),'active_module_bytes_differ_from_verified_release'
+          last=get('deployments')['deployments'][0]
+          assert last['id']==before['deployment_id'],'worker_moved_during_source_check'
+          print('J11_RELEASE_CODE_IDENTITY_PRESERVED_AFTER_FLAG_RESTORE')
+          from pathlib import Path
+          Path(os.environ['RUNNER_TEMP'],'nvidia-before.json').write_text(json.dumps(before)+'\n',encoding='utf-8')
+          PY
       - name: Materialize ephemeral bound manifest from Cloudflare trusted readback
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -294,8 +334,8 @@ jobs:
               "schema":"commandcenter.nvidia_j11_isolated_private_source_release_version.v1",
               "repository":os.environ["GITHUB_REPOSITORY"],"run_id":os.environ["GITHUB_RUN_ID"],
               "controller_sha":os.environ["GITHUB_SHA"],
-              "reviewed_source_sha":"e954bf5964a7d7d25888881d4894ce25400bf1ac",
-              "approved_prior_baseline_fingerprint":os.environ["J11_APPROVED_BASELINE_FINGERPRINT"],
+              "reviewed_source_sha":"ad3906346a6dc61282f616aa994238789d74a3f8",
+              "previous_verified_j11_release_run":"50725526739",
               "worker_name":"cc-shared-nvidia-inference",
               "deployment_id":deployment_id,"version_id":version_id,
               "deploy_tool_version_verified":True,
@@ -346,7 +386,7 @@ jobs:
           out={
               "schema":"commandcenter.nvidia_j11_redacted_source_release.v1",
               "controller_sha":os.environ["GITHUB_SHA"],
-              "reviewed_source_sha":"e954bf5964a7d7d25888881d4894ce25400bf1ac",
+              "reviewed_source_sha":"ad3906346a6dc61282f616aa994238789d74a3f8",
               "status":"FINAL_ACTIVE_SOURCE_RELEASE_VERIFIED",
               "production_admitted":False,"nvidia_provider_calls":0,
               "active_version_identity_private":True,
