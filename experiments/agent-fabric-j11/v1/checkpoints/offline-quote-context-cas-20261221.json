@@ -1,0 +1,17 @@
+{
+  "schema": "agent-fabric.j11.quote_artifact_context.v1",
+  "identity": {
+    "mission_id": "offline-quote-context-cas-20261221",
+    "controller_blob": "10c893426a042768fb9d15c3191d0a51ad90c633",
+    "deadline": 1000
+  },
+  "revision": 1,
+  "turns": [
+    {
+      "request": {
+        "stage": 0
+      },
+      "result": null
+    }
+  ]
+}
