@@ -46,8 +46,8 @@ jobs:
           assert spec['mission_id']=='cc-release-evidence-20261221-r2'
           assert spec['cc_assignment_commit']=='e758fff92a2ffef29c4b0789b050e915593ae494'
           assert spec['fixture_blob']=='f85513330977851f7d199ede81a1d1640f13037d'
-          assert isinstance(spec['source_release_run'],int) and spec['source_release_run']==50776141563
-          assert spec['source_release_controller_sha']=='0430b5489f2090a27425882490f67f3a37d6179a'
+          assert isinstance(spec['source_release_run'],int) and spec['source_release_run']==50786819521
+          assert spec['source_release_controller_sha']=='20675d7136cbf186dc06f1c21e8b8e3de4114afe'
           expiry=datetime.fromtimestamp(spec['deadline'],timezone.utc)
           assert 0 < (expiry-datetime.now(timezone.utc)).total_seconds() <= 1800
           e=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
@@ -67,7 +67,7 @@ jobs:
               raise SystemExit('J11_MONITORED_INTENT_ALREADY_PRESENT')
           deployed=get('/actions/runs/'+str(spec['source_release_run']))
           assert deployed['head_sha']==spec['source_release_controller_sha']
-          marker=get('/contents/ops/nvidia_j11_release_evidence_source_r2_trigger.txt?ref='+deployed['head_sha'])
+          marker=get('/contents/ops/nvidia_j11_release_evidence_source_r2_backoff_trigger.txt?ref='+deployed['head_sha'])
           import base64
           manifest=base64.b64decode(marker['content']).decode().splitlines()
           assert 'reviewed_public_source_sha=d8ec09ecf7200801af78cf003ebdf2d65ccd616b' in manifest
