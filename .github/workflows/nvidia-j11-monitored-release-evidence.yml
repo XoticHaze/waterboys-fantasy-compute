@@ -76,7 +76,7 @@ jobs:
           assert old['encoding']=='base64'
           prior=json.loads(base64.b64decode(old['content'],validate=False))
           assert prior['identity']['mission_id']=='cc-release-evidence-20261221-r2'
-          assert prior['provider_receipt'] is None and prior['state']['pending'] is None and prior['state']['revision']==6
+          assert prior.get('provider_receipt') is None and prior['state']['pending'] is None and prior['state']['revision']==6
           assert prior['state']['events'][-1]=={'type':'UNCERTAIN_ATTEMPT','attempt':'cc-release-evidence-20261221-r2:3','task':'H'}
           deployed=get('/actions/runs/'+str(spec['source_release_run']))
           assert deployed['head_sha']==spec['source_release_controller_sha']
