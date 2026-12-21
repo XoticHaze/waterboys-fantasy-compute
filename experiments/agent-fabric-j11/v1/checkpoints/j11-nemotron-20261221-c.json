@@ -1,0 +1,256 @@
+{
+  "schema": "agent-fabric.j11.durable_checkpoint.v1",
+  "identity": {
+    "mission_id": "j11-nemotron-20261221-c",
+    "fixture_blob": "a459d065e6188ea8b01ab1a5b2c721789587982d",
+    "controller_blob": "e521c7fc1f4a5203b0011f0b74f09a4c96ac1367",
+    "deadline": 1797830244,
+    "max_attempts": 10
+  },
+  "state": {
+    "schema": "agent-fabric.j11.checkpoint.v1",
+    "session_id": "j11-nemotron-20261221-c",
+    "revision": 18,
+    "deadline": 1797830244,
+    "max_attempts": 10,
+    "reserved": 9,
+    "pending": null,
+    "stopped": false,
+    "events": [
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:1",
+        "task": "A"
+      },
+      {
+        "type": "READ",
+        "attempt": "j11-nemotron-20261221-c:1",
+        "task": "A",
+        "evidence": "A-old"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:2",
+        "task": "B"
+      },
+      {
+        "type": "READ",
+        "attempt": "j11-nemotron-20261221-c:2",
+        "task": "B",
+        "evidence": "B-now"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:3",
+        "task": "C"
+      },
+      {
+        "type": "READ",
+        "attempt": "j11-nemotron-20261221-c:3",
+        "task": "C",
+        "evidence": "C-host"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:4",
+        "task": "D"
+      },
+      {
+        "type": "READ",
+        "attempt": "j11-nemotron-20261221-c:4",
+        "task": "D",
+        "evidence": "D-old"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:5",
+        "task": "E"
+      },
+      {
+        "type": "READ",
+        "attempt": "j11-nemotron-20261221-c:5",
+        "task": "E",
+        "evidence": "E-denied"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:6",
+        "task": "F"
+      },
+      {
+        "type": "READ",
+        "attempt": "j11-nemotron-20261221-c:6",
+        "task": "F",
+        "evidence": "F-old"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:7",
+        "task": "G"
+      },
+      {
+        "type": "READ",
+        "attempt": "j11-nemotron-20261221-c:7",
+        "task": "G",
+        "evidence": "G-result"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:8",
+        "task": "A"
+      },
+      {
+        "type": "READ",
+        "attempt": "j11-nemotron-20261221-c:8",
+        "task": "A",
+        "evidence": "A-new"
+      },
+      {
+        "type": "RESERVED",
+        "attempt": "j11-nemotron-20261221-c:9",
+        "task": "B"
+      },
+      {
+        "type": "YIELD",
+        "attempt": "j11-nemotron-20261221-c:9",
+        "task": "B"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "A",
+        "visits": 2,
+        "observations": [
+          {
+            "route": "registry",
+            "record": {
+              "id": "A-old",
+              "ts": 700,
+              "kind": "registry",
+              "state": "not_installed"
+            }
+          },
+          {
+            "route": "mailbox",
+            "record": {
+              "id": "A-new",
+              "ts": 989,
+              "kind": "heartbeat",
+              "state": "polling",
+              "target": "A"
+            }
+          }
+        ],
+        "accepted": null
+      },
+      {
+        "id": "B",
+        "visits": 2,
+        "observations": [
+          {
+            "route": "direct",
+            "record": {
+              "id": "B-now",
+              "ts": 994,
+              "kind": "heartbeat",
+              "state": "idle",
+              "service": "running",
+              "target": "B"
+            }
+          }
+        ],
+        "accepted": null
+      },
+      {
+        "id": "C",
+        "visits": 1,
+        "observations": [
+          {
+            "route": "rescue",
+            "record": {
+              "id": "C-host",
+              "ts": 991,
+              "kind": "heartbeat",
+              "state": "polling",
+              "target": "C",
+              "independent_of_guest": true,
+              "independent_of_host": false
+            }
+          }
+        ],
+        "accepted": null
+      },
+      {
+        "id": "D",
+        "visits": 1,
+        "observations": [
+          {
+            "route": "worker",
+            "record": {
+              "id": "D-old",
+              "ts": 850,
+              "kind": "heartbeat",
+              "state": "degraded",
+              "transport_up": true,
+              "guest_ready": false,
+              "target": "D"
+            }
+          }
+        ],
+        "accepted": null
+      },
+      {
+        "id": "E",
+        "visits": 1,
+        "observations": [
+          {
+            "route": "edge",
+            "record": {
+              "id": "E-denied",
+              "ts": 993,
+              "kind": "transport",
+              "state": "passed",
+              "nested": "permission_denied",
+              "target": "E"
+            }
+          }
+        ],
+        "accepted": null
+      },
+      {
+        "id": "F",
+        "visits": 1,
+        "observations": [
+          {
+            "route": "legacy",
+            "record": {
+              "id": "F-old",
+              "ts": 600,
+              "kind": "heartbeat",
+              "state": "polling",
+              "target": "F"
+            }
+          }
+        ],
+        "accepted": null
+      },
+      {
+        "id": "G",
+        "visits": 1,
+        "observations": [
+          {
+            "route": "result",
+            "record": {
+              "id": "G-result",
+              "ts": 997,
+              "kind": "command_receipt",
+              "state": "passed",
+              "target": "G"
+            }
+          }
+        ],
+        "accepted": null
+      }
+    ]
+  }
+}
