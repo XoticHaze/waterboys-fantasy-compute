@@ -5,7 +5,7 @@
     "controller_blob": "10c893426a042768fb9d15c3191d0a51ad90c633",
     "deadline": 1000
   },
-  "revision": 2,
+  "revision": 3,
   "turns": [
     {
       "request": {
@@ -29,6 +29,26 @@
           "production_admitted": false
         }
       }
+    },
+    {
+      "request": {
+        "stage": 1,
+        "source": "def quote_price_cents(minutes, hourly_cents, travel_cents, supplies_cents, overhead_bps, margin_bps):\n    if minutes < 0 or hourly_cents < 0 or travel_cents < 0 or supplies_cents < 0 or overhead_bps < 0 or margin_bps < 0:\n        return None\n    if overhead_bps > 10000:\n        return None\n    if margin_bps >= 10000:\n        return None\n    labor = (minutes * hourly_cents + 59) // 60\n    base = labor + travel_cents + supplies_cents\n    overhead = (base * overhead_bps + 9999) // 10000\n    total_cost = base + overhead\n    if total_cost == 0:\n        return None\n    quote = (total_cost * 10000 + (10000 - margin_bps) - 1) // (10000 - margin_bps)\n    return quote\n",
+        "failed_examples": [
+          {
+            "input": [
+              90,
+              3500,
+              500,
+              250,
+              1000,
+              2500
+            ],
+            "expected": 8800
+          }
+        ]
+      },
+      "result": null
     }
   ]
 }
