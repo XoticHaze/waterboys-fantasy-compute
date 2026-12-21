@@ -2,7 +2,7 @@ name: NVIDIA J11 Monitored Live Assignment
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_monitored_assignment_20261221.json', 'ops/nvidia_j11_monitored_assignment_20261221_b.json']
+    paths: ['ops/nvidia_j11_monitored_assignment_20261221_b_resume.json']
 permissions:
   contents: write
 concurrency:
@@ -39,7 +39,7 @@ jobs:
           from urllib.error import HTTPError
           repo='XoticHaze/waterboys-fantasy-compute'
           api='https://api.github.com/repos/'+repo
-          path='ops/nvidia_j11_monitored_assignment_20261221_b.json'
+          path='ops/nvidia_j11_monitored_assignment_20261221_b_resume.json'
           task='B'
           spec=json.loads(Path(path).read_text())
           assert set(spec)=={'schema','mission','run_mode','source_release','expires_utc'}
@@ -72,10 +72,10 @@ jobs:
           PY
           test "$(git -C deployed-source rev-parse HEAD)" = e954bf5964a7d7d25888881d4894ce25400bf1ac
           npx --yes wrangler@4.151.3 --version
-      - name: Persist original public evidence before opening the provider window
+      - name: Recover the exact untouched task B reservation state
         env:
           J11_CHECKPOINT_TOKEN: ${{ github.token }}
-        run: node experiments/agent-fabric-j11/v1/run-monitored-assignment.mjs prepare
+        run: node experiments/agent-fabric-j11/v1/run-monitored-assignment.mjs recover
       - name: Admit the incumbent private diagnostic window
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -91,10 +91,24 @@ jobs:
           assert os.environ['CLOUDFLARE_ACCOUNT_ID']==ACCOUNT
           get=fixed_get(os.environ['CLOUDFLARE_API_TOKEN'],build_opener(NoRedirect()))
           before=inspect(get)
-          dep=get('deployments')['deployments'][0]
+          rows=get('deployments')['deployments']
+          dep=rows[0]
           assert dep['id']==before['deployment_id'] and dep['versions'][0]['version_id']==before['active_version_id']
-          created=datetime.fromisoformat(dep['created_on'].replace('Z','+00:00'))
-          assert datetime.fromisoformat('2026-12-21T04:05:00+00:00') <= created <= datetime.fromisoformat('2026-12-21T04:05:34+00:00')
+          lower=datetime.fromisoformat('2026-12-21T04:05:00+00:00')
+          upper=datetime.fromisoformat('2026-12-21T04:05:34+00:00')
+          release=[d for d in rows if lower <= datetime.fromisoformat(d['created_on'].replace('Z','+00:00')) <= upper]
+          assert len(release)==1 and len(release[0]['versions'])==1 and release[0]['versions'][0]['percentage']==100,'exact_source_release_anchor_missing'
+          old_id=release[0]['versions'][0]['version_id']
+          def script_hash(vid):
+              version=get('versions/'+vid)
+              assert version['id']==vid
+              result=version['resources']['script']['etag']
+              assert isinstance(result,str) and len(result)==64 and all(c in '0123456789abcdef' for c in result),'source_digest_unverified'
+              return result
+          assert script_hash(old_id)==script_hash(before['active_version_id']),'active_code_differs_from_verified_release'
+          last=get('deployments')['deployments'][0]
+          assert last['id']==before['deployment_id'],'worker_moved_during_source_check'
+          print('J11_RELEASE_CODE_IDENTITY_PRESERVED_AFTER_FLAG_RESTORE')
           with open(os.environ['GITHUB_ENV'],'a') as out:
               out.write('J11_DIAGNOSTIC_RESTORE=1\n')
           PY
