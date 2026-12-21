@@ -3,7 +3,7 @@
 // One retained reservation and at most one provider request; budget, route and
 // source/version identity must be admitted by an external trusted owner.
 export const FIXTURE_BLOB='a459d065e6188ea8b01ab1a5b2c721789587982d';
-export const FIXED_MODEL='poolside/laguna-xs-2.1';
+export const FIXED_MODEL='nvidia/nemotron-3-ultra-550b-a55b';
 const STATUS=new Set(['candidate_unexecuted','format_or_boundary_rejected',
   'rate_limited','provider_unavailable','transport_or_decode_failure']);
 const FAIL_CLOSED=new Set(['rate_limited','provider_unavailable','transport_or_decode_failure']);

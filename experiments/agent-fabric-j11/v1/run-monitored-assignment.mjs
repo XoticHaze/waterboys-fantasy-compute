@@ -7,9 +7,9 @@ const need=(ok,why)=>{if(!ok)throw Error(why)};
 const repo='XoticHaze/waterboys-fantasy-compute';
 const folder='experiments/agent-fabric-j11/v1/';
 const taskId=process.env.J11_MONITORED_TASK;
-need(taskId==='A'||taskId==='B','unregistered_monitored_task');
-const mission='j11-compact-20261221-'+taskId.toLowerCase();
-const setupCount=taskId==='A'?14:8;
+need(taskId==='C','unregistered_monitored_task');
+const mission='j11-nemotron-20261221-'+taskId.toLowerCase();
+const setupCount=9;
 const rel=folder+'checkpoints/'+mission+'.json';
 const api='https://api.github.com/repos/'+repo;
 const token=process.env.J11_CHECKPOINT_TOKEN;
@@ -57,7 +57,7 @@ if(process.argv[2]==='prepare'){
  // these public route observations calls a model or a real external service.
  for(let round=0;round<2;round++){
   for(const task of [...f.tasks].sort((a,b)=>a.id.localeCompare(b.id))){
-   if(round===1&&taskId==='B'&&task.id!=='A')continue;
+   if(round===1&&task.id>='C')continue;
    const t=now(), slot=nextTurn(f,doc.state,t,90);
    need(slot.request?.task===task.id,'wrong_setup_rotation');
    const r=task.routes[round];
@@ -79,7 +79,7 @@ const result=await runOneTurn({f,identity,store,now:start,leaseSeconds:90,
  routeAdmitted:async()=>true,budgetAdmitted:async b=>b.mission_id===mission&&b.model===FIXED_MODEL&&b.max_calls===1&&b.max_completion_tokens===512,
  confirmDispatch,reserveTurn,commitTurn,holdProviderTurn,preDispatchNow:async()=>now(),postTurnNow:async()=>{if(now()<=start)await new Promise(r=>setTimeout(r,1001-Date.now()%1000));return now();},
  serviceTurn:async ({selector})=>{
-  need(!called&&selector.task_id===taskId&&selector.observed_routes.join(',')===(taskId==='A'?'registry,mailbox':'direct'),'unexpected_or_replayed_selector');
+  need(!called&&selector.task_id===taskId&&selector.observed_routes.join(',')==='rescue','unexpected_or_replayed_selector');
   called=true;
   const a=await fetch('http://127.0.0.1:8787/j11-once',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(selector),signal:AbortSignal.timeout(50_000)});
   const b=Buffer.from(await a.arrayBuffer());need(b.length>0&&b.length<4096,'bounded_reply_required');return JSON.parse(b);
@@ -96,3 +96,4 @@ const proof={schema:'commandcenter.nvidia_j11_monitored_real_assignment.v1',run_
 await writeFile(process.env.RUNNER_TEMP+'/j11-monitored-result.json',JSON.stringify(proof,null,2)+'\n',{flag:'wx',mode:0o600});
 console.log('J11_MONITORED_RESULT='+JSON.stringify(proof));
 need(terminal,'no_durable_terminal_do_not_replay');
+need(proof.task_accepted,'public_assignment_not_accepted_do_not_replay');
