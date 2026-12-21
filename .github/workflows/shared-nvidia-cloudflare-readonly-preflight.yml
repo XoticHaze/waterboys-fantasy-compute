@@ -55,9 +55,18 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          python3 -B experiments/agent-fabric-j11/v1/nvidia_worker_readback.py \
-            --redact-identities --publish-baseline-fingerprint \
-            | tee "$RUNNER_TEMP/shared-nvidia-active-cut-redacted.json"
+          out="$RUNNER_TEMP/shared-nvidia-active-cut-redacted.json"
+          for attempt in 1 2 3; do
+            if python3 -B experiments/agent-fabric-j11/v1/nvidia_worker_readback.py \
+                --redact-identities --publish-baseline-fingerprint > "$out"; then
+              cat "$out"
+              exit 0
+            fi
+            if ! python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); sys.exit(0 if a.get("reason")=="PROVIDER_HTTP_404" else 1)' "$out"; then break; fi
+            [ "$attempt" = 3 ] || sleep 2
+          done
+          cat "$out"
+          exit 1
 
       - name: Preserve the redacted classification, including a provider hold
         if: always()
