@@ -82,5 +82,31 @@
         "accepted": null
       }
     ]
+  },
+  "provider_receipt": {
+    "attempt": "cc-release-evidence-20261221:3",
+    "observed_at": 1797843893,
+    "reply": {
+      "schema": "commandcenter.nvidia.j11_candidate_turn.v1",
+      "fixture_blob": "f85513330977851f7d199ede81a1d1640f13037d",
+      "task_id": "H",
+      "observed_routes": [
+        "release",
+        "assignment"
+      ],
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "status": "candidate_unexecuted",
+      "http_status": 200,
+      "provider_attempt_upper_bound": 1,
+      "prompt_tokens": 535,
+      "completion_tokens": 6,
+      "elapsed_ms": 336,
+      "action": {
+        "kind": "yield"
+      },
+      "private_input_used": false,
+      "model_action_executed": false,
+      "production_admitted": false
+    }
   }
 }
