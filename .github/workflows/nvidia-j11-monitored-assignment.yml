@@ -2,7 +2,7 @@ name: NVIDIA J11 Monitored Live Assignment
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_monitored_assignment_20261221.json']
+    paths: ['ops/nvidia_j11_monitored_assignment_20261221.json', 'ops/nvidia_j11_monitored_assignment_20261221_b.json']
 permissions:
   contents: write
 concurrency:
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Verify one exact monitored assignment and the recorded source deployment
+      - name: Verify the distinct monitored assignment and recorded source deployment
         env:
           J11_GITHUB_READ: ${{ github.token }}
         run: |
@@ -39,11 +39,12 @@ jobs:
           from urllib.error import HTTPError
           repo='XoticHaze/waterboys-fantasy-compute'
           api='https://api.github.com/repos/'+repo
-          path='ops/nvidia_j11_monitored_assignment_20261221.json'
+          path='ops/nvidia_j11_monitored_assignment_20261221_b.json'
+          task='B'
           spec=json.loads(Path(path).read_text())
           assert set(spec)=={'schema','mission','run_mode','source_release','expires_utc'}
           assert spec['schema']=='commandcenter.nvidia_j11_monitored_intent.v1'
-          assert spec['mission']=='j11-monitored-20261221-a' and spec['run_mode']=='owner_directed_one_monitored_assignment'
+          assert spec['mission']=='j11-monitored-20261221-'+task.lower() and spec['run_mode']=='owner_directed_one_monitored_assignment'
           assert spec['source_release']==50725526739
           expiry=datetime.fromisoformat(spec['expires_utc'].replace('Z','+00:00'))
           assert 0 < (expiry-datetime.now(timezone.utc)).total_seconds() <= 1800
@@ -67,7 +68,7 @@ jobs:
           assert deployed['status']=='completed' and deployed['conclusion']=='success'
           assert deployed['path']=='.github/workflows/nvidia-j11-v2-bound-source-release-r1.yml'
           with open(os.environ['GITHUB_ENV'],'a') as out:
-              out.write('J11_MONITORED_INTENT='+sha+'\n')
+              out.write('J11_MONITORED_INTENT='+sha+'\n'+'J11_MONITORED_TASK='+task+'\n')
           PY
           test "$(git -C deployed-source rev-parse HEAD)" = e954bf5964a7d7d25888881d4894ce25400bf1ac
           npx --yes wrangler@4.151.3 --version

@@ -6,7 +6,10 @@ import {runOneTurn,FIXTURE_BLOB,FIXED_MODEL} from './one-turn.mjs';
 const need=(ok,why)=>{if(!ok)throw Error(why)};
 const repo='XoticHaze/waterboys-fantasy-compute';
 const folder='experiments/agent-fabric-j11/v1/';
-const mission='j11-monitored-20261221-a';
+const taskId=process.env.J11_MONITORED_TASK;
+need(taskId==='A'||taskId==='B','unregistered_monitored_task');
+const mission='j11-monitored-20261221-'+taskId.toLowerCase();
+const setupCount=taskId==='A'?14:8;
 const rel=folder+'checkpoints/'+mission+'.json';
 const api='https://api.github.com/repos/'+repo;
 const token=process.env.J11_CHECKPOINT_TOKEN;
@@ -24,7 +27,7 @@ const fixture=await readFile(new URL('./fixture.json',import.meta.url));
 const controller=await readFile(new URL('./durable-session.mjs',import.meta.url));
 need(hash(fixture)===FIXTURE_BLOB&&hash(controller)==='e521c7fc1f4a5203b0011f0b74f09a4c96ac1367','fixture_or_controller_changed');
 const f=JSON.parse(fixture);
-let identity={mission_id:mission,fixture_blob:FIXTURE_BLOB,controller_blob:hash(controller),deadline:now()+900,max_attempts:15};
+let identity={mission_id:mission,fixture_blob:FIXTURE_BLOB,controller_blob:hash(controller),deadline:now()+900,max_attempts:setupCount+1};
 const precise=async docSha=>{
  const query='?ref='+docSha;
  const r=await http('/contents/'+rel+query);
@@ -54,6 +57,7 @@ if(process.argv[2]==='prepare'){
  // these public route observations calls a model or a real external service.
  for(let round=0;round<2;round++){
   for(const task of [...f.tasks].sort((a,b)=>a.id.localeCompare(b.id))){
+   if(round===1&&taskId==='B'&&task.id!=='A')continue;
    const t=now(), slot=nextTurn(f,doc.state,t,90);
    need(slot.request?.task===task.id,'wrong_setup_rotation');
    const r=task.routes[round];
@@ -68,14 +72,14 @@ if(process.argv[2]==='prepare'){
 need(process.argv[2]==='execute','unknown_execution_mode');
 const pre=await store.read();
 identity=pre.document.identity;
-need(identity.mission_id===mission&&identity.fixture_blob===FIXTURE_BLOB&&identity.controller_blob===hash(controller)&&identity.max_attempts===15&&pre.document.state.revision===28&&pre.document.state.reserved===14&&pre.document.state.pending===null&&identity.deadline>now(),'invalid_prepared_mission_no_replay');
+need(identity.mission_id===mission&&identity.fixture_blob===FIXTURE_BLOB&&identity.controller_blob===hash(controller)&&identity.max_attempts===setupCount+1&&pre.document.state.revision===setupCount*2&&pre.document.state.reserved===setupCount&&pre.document.state.pending===null&&identity.deadline>now(),'invalid_prepared_mission_no_replay');
 let called=false;
 const start=now();
 const result=await runOneTurn({f,identity,store,now:start,leaseSeconds:90,
  routeAdmitted:async()=>true,budgetAdmitted:async b=>b.mission_id===mission&&b.model===FIXED_MODEL&&b.max_calls===1&&b.max_completion_tokens===512,
  confirmDispatch,reserveTurn,commitTurn,holdProviderTurn,preDispatchNow:async()=>now(),postTurnNow:async()=>{if(now()<=start)await new Promise(r=>setTimeout(r,1001-Date.now()%1000));return now();},
  serviceTurn:async ({selector})=>{
-  need(!called&&selector.task_id==='A'&&selector.observed_routes.join(',')==='registry,mailbox','unexpected_or_replayed_selector');
+  need(!called&&selector.task_id===taskId&&selector.observed_routes.join(',')===(taskId==='A'?'registry,mailbox':'direct'),'unexpected_or_replayed_selector');
   called=true;
   const a=await fetch('http://127.0.0.1:8787/j11-once',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(selector),signal:AbortSignal.timeout(50_000)});
   const b=Buffer.from(await a.arrayBuffer());need(b.length>0&&b.length<4096,'bounded_reply_required');return JSON.parse(b);
@@ -85,7 +89,7 @@ const observed=await store.read();
 const terminal=observed.document.state.events.find(e=>e.attempt===result.attempt&&e.type!=='RESERVED');
 const proof={schema:'commandcenter.nvidia_j11_monitored_real_assignment.v1',run_id:process.env.GITHUB_RUN_ID,
  source:process.env.GITHUB_SHA,model:FIXED_MODEL,provider_attempted:called,observed_outbound_calls:result.provider_calls,
- status:result.status,checkpoint_commit_sha:result.checkpoint_commit_sha??null,checkpoint_blob_sha:observed.blob_sha,
+ status:result.status,provider_classification:result.provider_status??null,http_status:result.receipt?.http_status??null,checkpoint_commit_sha:result.checkpoint_commit_sha??null,checkpoint_blob_sha:observed.blob_sha,
  task_accepted:terminal?.type==='ACCEPTED'&&result.accepted_tasks===1,
  terminal_event:terminal?.type??null,checkpoint_revision:observed.document.state.revision,
  public_input_only:true,prompt_tokens:result.receipt?.prompt_tokens??null,completion_tokens:result.receipt?.completion_tokens??null};
