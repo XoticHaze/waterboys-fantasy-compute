@@ -1,0 +1,7 @@
+{
+  "schema": "commandcenter.nvidia_j11_monitored_intent.v1",
+  "mission": "j11-monitored-20261221-b",
+  "run_mode": "owner_directed_one_monitored_assignment",
+  "source_release": 50725526739,
+  "expires_utc": "2026-12-21T04:50:17.384Z"
+}
