@@ -1,0 +1,9 @@
+{
+  "schema": "commandcenter.j11.monitored_release_assignment.v1",
+  "mission_id": "cc-release-evidence-20261221-r3",
+  "cc_assignment_commit": "476db1ef8617611f2f9a99362309bcf883c8765d",
+  "fixture_blob": "f85513330977851f7d199ede81a1d1640f13037d",
+  "deadline": 1797853408,
+  "source_release_run": 50786819521,
+  "source_release_controller_sha": "20675d7136cbf186dc06f1c21e8b8e3de4114afe"
+}
