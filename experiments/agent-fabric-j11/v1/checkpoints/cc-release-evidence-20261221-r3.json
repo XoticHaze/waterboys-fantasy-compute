@@ -10,15 +10,11 @@
   "state": {
     "schema": "agent-fabric.j11.checkpoint.v1",
     "session_id": "cc-release-evidence-20261221-r3",
-    "revision": 5,
+    "revision": 6,
     "deadline": 1797853408,
     "max_attempts": 3,
     "reserved": 3,
-    "pending": {
-      "id": "cc-release-evidence-20261221-r3:3",
-      "task": "H",
-      "expires": 1797852565
-    },
+    "pending": null,
     "stopped": false,
     "events": [
       {
@@ -45,6 +41,11 @@
       },
       {
         "type": "RESERVED",
+        "attempt": "cc-release-evidence-20261221-r3:3",
+        "task": "H"
+      },
+      {
+        "type": "ACCEPTED",
         "attempt": "cc-release-evidence-20261221-r3:3",
         "task": "H"
       }
@@ -79,7 +80,14 @@
             }
           }
         ],
-        "accepted": null
+        "accepted": {
+          "state": "unknown",
+          "evidence": [
+            "run-50732419410",
+            "run-50732511050"
+          ],
+          "attempt": "cc-release-evidence-20261221-r3:3"
+        }
       }
     ]
   },
