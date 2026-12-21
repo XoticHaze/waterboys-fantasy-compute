@@ -10,7 +10,7 @@ const validBlob=x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x);
 const fixtureSchema='agent-fabric.j11.public-release-evidence.v1';
 const observed=['release','assignment'];
 const selector={fixture_blob:RELEASE_EVIDENCE_BLOB,task_id:'H',observed_routes:observed};
-const transportClasses=new Set(['loopback_unreachable','loopback_invalid_type','loopback_invalid_length','loopback_body_unreadable','loopback_parse_failed','local_route_unavailable','j11_replay_denied','j11_selector_rejected','private_binding_unavailable','j11_service_transport_unknown','j11_service_result_invalid','j11_service_result_untrusted','loopback_unrecognized_rejection']);
+const transportClasses=new Set(['loopback_unreachable','loopback_invalid_type','loopback_invalid_length','loopback_body_unreadable','loopback_parse_failed','local_route_unavailable','j11_replay_denied','j11_selector_rejected','private_binding_unavailable','j11_service_transport_unknown','j11_service_result_invalid','j11_service_result_untrusted','loopback_unrecognized_rejection','j11_upstream_selector_rejected','j11_upstream_route_unavailable','j11_upstream_result_rejected','j11_upstream_diagnostic_not_admitted','j11_upstream_binding_unavailable','j11_upstream_secret_unavailable','j11_upstream_adapter_unavailable']);
 const trustedTypes=['candidate_unexecuted','provider_unavailable','rate_limited','format_or_boundary_rejected'];
 export async function advanceReleaseAssignment({phase,fixture:f,identity,store,clock,authorize,serviceTurn}){
  require(f?.schema===fixtureSchema&&identity.fixture_blob===RELEASE_EVIDENCE_BLOB&&identity.max_attempts===3,'wrong release assignment');
