@@ -16,7 +16,8 @@ from unittest.mock import patch
 ROOT=pathlib.Path(__file__).resolve().parents[3]
 WORKFLOW=ROOT/".github/workflows/nvidia-j11-v2-bound-source-release-r1.yml"
 SOURCE="e954bf5964a7d7d25888881d4894ce25400bf1ac"
-PREDECESSOR="b5ec0a32-9ac1-43d4-a87e-7e52a68d4c35"
+BASELINE_VAR="NVIDIA_J11_BASELINE_FINGERPRINT"
+FINGERPRINT="c"*64
 BASE="7ff97c4982b32cf08900dea000dd269a1f9d8ff1"
 CI="46143876262"
 
@@ -42,10 +43,10 @@ def admitted(text):
         "name: NVIDIA J11 Isolated V2 Bound Source Release",
         "branches: [main]",
         "ops/nvidia_j11_v2_bound_release_trigger.txt",
-        SOURCE,BASE,CI,PREDECESSOR,
+        SOURCE,BASE,CI,BASELINE_VAR,
         "NVIDIA_API_KEY","secrets_store_secret",
-        "CC_NVIDIA_DIAGNOSTIC_ENABLED","J11_RELEASE_TARGET_CAS_PREFLIGHT=PASS",
-        "J11_JUST_BEFORE_DEPLOY_VERSION_CHANGED__SAFE_HALT",
+        "CC_NVIDIA_DIAGNOSTIC_ENABLED","EXACT_REVIEWED_J11_SOURCE_RELEASE_MANIFEST=PASS",
+        "ACTIVE_SLENDERIQ_EXACT_DEPLOYMENT_OR_BINDINGS_CHANGED",
         "production_admitted", "False",
         "NVIDIA_PROVIDER_CALLS=0",
     ]
@@ -67,7 +68,7 @@ class ExactJ11OwnerReleasePreflight(unittest.TestCase):
 
     def test_all_embedded_python_blocks_parse_without_execution(self):
         chunks=scripts(self.text)
-        self.assertEqual(len(chunks),5)
+        self.assertEqual(len(chunks),4)
         for i,src in enumerate(chunks):
             with self.subTest(script=i): ast.parse(src)
 
@@ -84,12 +85,12 @@ class ExactJ11OwnerReleasePreflight(unittest.TestCase):
         self.assertIn("workers_dev",self.text)
         self.assertIn("preview_urls",self.text)
         self.assertIn("NVIDIA_BOUND_WORKER_REDEPLOY_READBACK=PASS",self.text)
-        self.assertIn("J11_EXACT_V2_PREDECESSOR_READBACK=PASS",self.text)
+        self.assertIn("--expected-baseline-fingerprint",self.text)
         self.assertIn("J11_PUBLIC_SOURCE_CI_ATTESTATION=PASS",self.text)
         self.assertIn("J11_REVIEWED_PUBLIC_SOURCE_CI_NOT_ATTESTED",self.text)
 
     def test_changing_target_source_version_or_trigger_fails_contract(self):
-        for old in [SOURCE,PREDECESSOR,CI,"ops/nvidia_j11_v2_bound_release_trigger.txt"]:
+        for old in [SOURCE,BASELINE_VAR,CI,"ops/nvidia_j11_v2_bound_release_trigger.txt"]:
             with self.subTest(field=old):
                 self.assertFalse(admitted(self.text.replace(old,"invalid-review-proof")))
 
@@ -117,7 +118,7 @@ class ExactJ11OwnerReleasePreflight(unittest.TestCase):
         self.assertIn("npx --yes wrangler@4.151.3 --version",self.text)
 
     def test_final_artifact_is_allowlisted_and_bound_to_verified_current_run(self):
-        script=scripts(self.text)[4]
+        script=scripts(self.text)[-1]
         live={
             "version_id":"synthetic-version","deployment_id":"synthetic-deployment",
             "run_id":"123","controller_sha":"a"*40,"api_token":"secret-sentinel",
@@ -165,11 +166,9 @@ class ExactJ11OwnerReleasePreflight(unittest.TestCase):
 class ReleaseTransition(unittest.TestCase):
     def run_manifest_step(self, outcome="admitted", attempt="1"):
         parent, head = "a"*40, "b"*40
-        deployment = "00000000-0000-4000-8000-000000000001"
         fields = {
             "reviewed_public_source_sha": SOURCE, "reviewed_public_source_ci_run": CI,
-            "expected_predecessor_version_id": PREDECESSOR,
-            "expected_predecessor_deployment_id": deployment,
+            "expected_predecessor_fingerprint": FINGERPRINT,
             "approval_scope": "existing_private_j11_v2_fixed_source_release_only",
             "existing_worker": "cc-shared-nvidia-inference",
             "preserve_bound_NVIDIA_API_KEY_secrets_store_reference": "true",
@@ -178,8 +177,8 @@ class ReleaseTransition(unittest.TestCase):
             "private_user_data_or_model_response_export": "false",
             "no_broker_device_root_customer_actions": "true",
         }
-        if outcome == "no_exact_deployment":
-            del fields["expected_predecessor_deployment_id"]
+        if outcome == "no_exact_baseline":
+            del fields["expected_predecessor_fingerprint"]
         raw = "\n".join(k+"="+v for k,v in fields.items()).encode()
         seen = []
 
@@ -211,13 +210,13 @@ class ReleaseTransition(unittest.TestCase):
                 "forced": "NOT_EXACT_ORDINARY_MAIN_PUSH",
                 "previous_exists": "RELEASE_MARKER_PREVIOUSLY_PRESENT",
                 "previous_forbidden": "RELEASE_MARKER_PREVIOUS_TREE_UNVERIFIED",
-                "no_exact_deployment": "EXACT_REVIEWED_PROVIDER_DEPLOYMENT_ID_REQUIRED",
+                "no_exact_baseline": "EXACT_REVIEWED_BASELINE_FINGERPRINT_REQUIRED",
             }.get(outcome)
             if attempt != "1":
                 expected = "RELEASE_MARKER_REPLAY_DENIED"
             with patch.dict(os.environ, {"GITHUB_SHA": head, "GITHUB_RUN_ATTEMPT": attempt,
                     "GITHUB_EVENT_PATH": str(event), "GITHUB_ENV": str(env),
-                    "GITHUB_API_READ_TOKEN": "mock-read-token"}, clear=True), patch(
+                    "GITHUB_API_READ_TOKEN": "mock-read-token", "APPROVED_BASELINE_FINGERPRINT": FINGERPRINT}, clear=True), patch(
                         "urllib.request.urlopen", side_effect=fake):
                 script = scripts(WORKFLOW.read_text())[0]
                 if expected:
@@ -226,7 +225,7 @@ class ReleaseTransition(unittest.TestCase):
                     self.assertFalse(env.exists())
                 else:
                     exec(script,{})
-                    self.assertEqual(env.read_text(),"J11_REVIEWED_PREDECESSOR_DEPLOYMENT="+deployment+"\n")
+                    self.assertEqual(env.read_text(),"J11_APPROVED_BASELINE_FINGERPRINT="+FINGERPRINT+"\n")
             return seen
 
     def test_first_push_with_verified_before_after_requires_no_commit_file_list(self):
@@ -235,7 +234,7 @@ class ReleaseTransition(unittest.TestCase):
     def test_replay_and_unverified_previous_tree_hold_before_provider_work(self):
         self.assertEqual(self.run_manifest_step(attempt="2"),[])
         for kind, count in (("forced",0),("previous_exists",1),("previous_forbidden",1),
-                            ("no_exact_deployment",2)):
+                            ("no_exact_baseline",2)):
             with self.subTest(kind=kind):
                 self.assertEqual(len(self.run_manifest_step(kind)),count)
 
