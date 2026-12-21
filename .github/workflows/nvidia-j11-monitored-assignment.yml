@@ -1,8 +1,8 @@
-name: NVIDIA J11 Monitored Nemotron Assignment
+name: NVIDIA J11 Monitored Structured Assignment
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_nemotron_assignment_20261221_c.json']
+    paths: ['ops/nvidia_j11_schema_assignment_20261221_d.json']
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: XoticHaze/research-compute-public-
-          ref: fb56fa50e51b71d340d5a4a2ff582c1dd9b97dfe
+          ref: c2e097c295c61239819a07558dd80740a920ce20
           path: deployed-source
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -39,13 +39,13 @@ jobs:
           from urllib.error import HTTPError
           repo='XoticHaze/waterboys-fantasy-compute'
           api='https://api.github.com/repos/'+repo
-          path='ops/nvidia_j11_nemotron_assignment_20261221_c.json'
-          task='C'
+          path='ops/nvidia_j11_schema_assignment_20261221_d.json'
+          task='D'
           spec=json.loads(Path(path).read_text())
           assert set(spec)=={'schema','mission','run_mode','source_release','expires_utc'}
           assert spec['schema']=='commandcenter.nvidia_j11_monitored_intent.v1'
-          assert spec['mission']=='j11-nemotron-20261221-'+task.lower() and spec['run_mode']=='owner_directed_one_monitored_assignment'
-          assert spec['source_release']==50732051577
+          assert spec['mission']=='j11-schema-20261221-'+task.lower() and spec['run_mode']=='owner_directed_one_monitored_assignment'
+          assert spec['source_release']==50732419410
           expiry=datetime.fromisoformat(spec['expires_utc'].replace('Z','+00:00'))
           assert 0 < (expiry-datetime.now(timezone.utc)).total_seconds() <= 1800
           e=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
@@ -63,14 +63,14 @@ jobs:
               assert exc.code==404, 'previous launch tree unverified'
           else:
               raise SystemExit('J11_MONITORED_INTENT_ALREADY_PRESENT')
-          deployed=get('/actions/runs/50732051577')
-          assert deployed['head_sha']=='d6d38aca7e749617376e9c75bbe24241b1269b97'
+          deployed=get('/actions/runs/50732419410')
+          assert deployed['head_sha']=='0b9373089d71f10a1efea4c393b04bc3c4391eda'
           assert deployed['status']=='completed' and deployed['conclusion']=='success'
           assert deployed['path']=='.github/workflows/nvidia-j11-v2-bound-source-release-r1.yml'
           with open(os.environ['GITHUB_ENV'],'a') as out:
               out.write('J11_MONITORED_INTENT='+sha+'\n'+'J11_MONITORED_TASK='+task+'\n')
           PY
-          test "$(git -C deployed-source rev-parse HEAD)" = fb56fa50e51b71d340d5a4a2ff582c1dd9b97dfe
+          test "$(git -C deployed-source rev-parse HEAD)" = c2e097c295c61239819a07558dd80740a920ce20
           npx --yes wrangler@4.151.3 --version
       - name: Persist original public evidence before opening the provider window
         env:
@@ -94,7 +94,7 @@ jobs:
           dep=get('deployments')['deployments'][0]
           assert dep['id']==before['deployment_id'] and dep['versions'][0]['version_id']==before['active_version_id']
           created=datetime.fromisoformat(dep['created_on'].replace('Z','+00:00'))
-          assert datetime.fromisoformat('2026-12-21T05:01:17+00:00') <= created <= datetime.fromisoformat('2026-12-21T05:01:24+00:00')
+          assert datetime.fromisoformat('2026-12-21T05:04:26+00:00') <= created <= datetime.fromisoformat('2026-12-21T05:04:32+00:00')
           with open(os.environ['GITHUB_ENV'],'a') as out:
               out.write('J11_DIAGNOSTIC_RESTORE=1\n')
           PY

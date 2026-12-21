@@ -7,9 +7,9 @@ const need=(ok,why)=>{if(!ok)throw Error(why)};
 const repo='XoticHaze/waterboys-fantasy-compute';
 const folder='experiments/agent-fabric-j11/v1/';
 const taskId=process.env.J11_MONITORED_TASK;
-need(taskId==='C','unregistered_monitored_task');
-const mission='j11-nemotron-20261221-'+taskId.toLowerCase();
-const setupCount=9;
+need(taskId==='D','unregistered_monitored_task');
+const mission='j11-schema-20261221-'+taskId.toLowerCase();
+const setupCount=10;
 const rel=folder+'checkpoints/'+mission+'.json';
 const api='https://api.github.com/repos/'+repo;
 const token=process.env.J11_CHECKPOINT_TOKEN;
@@ -57,7 +57,7 @@ if(process.argv[2]==='prepare'){
  // these public route observations calls a model or a real external service.
  for(let round=0;round<2;round++){
   for(const task of [...f.tasks].sort((a,b)=>a.id.localeCompare(b.id))){
-   if(round===1&&task.id>='C')continue;
+   if(round===1&&task.id>='D')continue;
    const t=now(), slot=nextTurn(f,doc.state,t,90);
    need(slot.request?.task===task.id,'wrong_setup_rotation');
    const r=task.routes[round];
@@ -79,7 +79,7 @@ const result=await runOneTurn({f,identity,store,now:start,leaseSeconds:90,
  routeAdmitted:async()=>true,budgetAdmitted:async b=>b.mission_id===mission&&b.model===FIXED_MODEL&&b.max_calls===1&&b.max_completion_tokens===512,
  confirmDispatch,reserveTurn,commitTurn,holdProviderTurn,preDispatchNow:async()=>now(),postTurnNow:async()=>{if(now()<=start)await new Promise(r=>setTimeout(r,1001-Date.now()%1000));return now();},
  serviceTurn:async ({selector})=>{
-  need(!called&&selector.task_id===taskId&&selector.observed_routes.join(',')==='rescue','unexpected_or_replayed_selector');
+  need(!called&&selector.task_id===taskId&&selector.observed_routes.join(',')==='worker','unexpected_or_replayed_selector');
   called=true;
   const a=await fetch('http://127.0.0.1:8787/j11-once',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(selector),signal:AbortSignal.timeout(50_000)});
   const b=Buffer.from(await a.arrayBuffer());need(b.length>0&&b.length<4096,'bounded_reply_required');return JSON.parse(b);
