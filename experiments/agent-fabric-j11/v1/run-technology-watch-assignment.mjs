@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {advanceTechnologyWatch} from './technology-watch-context.mjs';
 import {TECHNOLOGY_WATCH_BLOB} from './one-turn.mjs';
+import {TECHNOLOGY_WATCH_WORKER_SOURCE,TECHNOLOGY_WATCH_RELEASE_MARKER,validateTechnologyWatchRelease} from './technology-watch-release-admission.mjs';
 const need=(x,m)=>{if(!x)throw new Error(m);};
 const repo='XoticHaze/waterboys-fantasy-compute';
 const mission='cc-technology-watch-context-20261222';
@@ -20,7 +21,7 @@ need(['intake','turn-1','turn-2','observe'].includes(phase)&&process.env.GITHUB_
 const bytes=await readFile(intentPath);
 const grant=JSON.parse(bytes);
 const now=()=>Math.floor(Date.now()/1000);
-const workerSource='fc47709d1af079ab6c60e08ae1fbaf39880df51b';
+const workerSource=TECHNOLOGY_WATCH_WORKER_SOURCE;
 const ctl='93029ee7adb2b205b6d73e9f2402cf9ce0351d5d';
 need(Object.keys(grant).sort().join(',')==='cc_assignment_commit,controller_blob,deadline,fixture_blob,max_provider_calls,mission_id,schema,source_release_controller_sha,source_release_run,source_worker_sha'&&
  grant.schema==='commandcenter.j11.monitored_technology_watch_context.v1'&&grant.mission_id===mission&&
@@ -42,6 +43,15 @@ async function github(path,opts={}){
 const api=(path,opts)=>github('contents/'+path,opts);
 const exact=await api(intentPath+'?ref='+commit);
 need(exact.status===200&&exact.v.sha===blob(bytes),'intent mismatch');
+// A caller-supplied run number and source SHA are locators, not admission.
+// Re-read the actual completed exact source release and marker before opening
+// the checkpoint. The separate live private-binding budget remains required.
+const release=await github('actions/runs/'+grant.source_release_run);
+const releaseMarker=await api(TECHNOLOGY_WATCH_RELEASE_MARKER+'?ref='+grant.source_release_controller_sha);
+const releaseJobs=await github('actions/runs/'+grant.source_release_run+'/jobs?per_page=100');
+need(release.status===200&&releaseMarker.status===200&&releaseJobs.status===200,'exact release API read unavailable');
+validateTechnologyWatchRelease({grant,run:release.v,marker:releaseMarker.v,jobs:releaseJobs.v});
+
 let reconcileLineage=false;
 const store={
  async read(){

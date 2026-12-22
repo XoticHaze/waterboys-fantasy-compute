@@ -76,7 +76,13 @@ test('a lost hold write is terminal if exact and never accepts an inference acti
  const h=await harness(t,'terminal-ack'), {args,count}=config(h,{providerHold:true});
  const result=await runOneTurn(args),disk=await h.independent();
  assert.equal(result.status,'provider_held');assert.equal(result.checkpoint_write_reconciled,true);
- assert.equal(result.receipt,null);assert.equal(result.accepted_tasks,null);assert.equal(result.stop_this_pass,true);
+ // A definite 429 retains only the authenticated bounded provider-attempt
+ // metadata, never a model action or accepted task.
+ assert.deepEqual(result.receipt,{model:FIXED_MODEL,task_id:disk.document.state.events[0].task,
+   provider_status:'rate_limited',http_status:429,prompt_tokens:null,completion_tokens:null,
+   elapsed_ms:999,provider_attempt_upper_bound:1,private_input_used:false,production_admitted:false});
+ assert.equal(result.accepted_tasks,null);assert.equal(result.stop_this_pass,true);
+ assert.equal(result.checkpoint_blob_sha,disk.blob_sha);
  assert.equal(disk.document.state.stopped,true);assert.equal(count(),1);assert.equal(h.stats().calls,2);
 });
 test('throwing checkpoint callback exposes stopped indeterminate outcome with consumed call',async t=>{
