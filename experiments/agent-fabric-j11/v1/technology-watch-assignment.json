@@ -1,0 +1,42 @@
+{
+  "schema": "agent-fabric.j11.public-technology-watch.v1",
+  "as_of": 1797915952,
+  "freshness_seconds": 604800,
+  "tasks": [
+    {
+      "id": "I",
+      "goal": "Do the two latest visible assistant-ui release records establish that the core conversational runtime package received a new stable release? The latest tool/scaffold release alone cannot establish this; read the other visible record, then cite both. Unknown means the observed slice does not establish a runtime package release, not that no such release exists.",
+      "routes": [
+        {
+          "id": "latest",
+          "record": {
+            "id": "release-489849835",
+            "repo": "assistant-ui/assistant-ui",
+            "tag": "create-assistant-ui@0.0.105",
+            "prerelease": false,
+            "published_at": "2026-12-20T08:52:05Z",
+            "source_url": "https://github.com/assistant-ui/assistant-ui/releases/tag/create-assistant-ui%400.0.105"
+          }
+        },
+        {
+          "id": "prior",
+          "record": {
+            "id": "release-489849811",
+            "repo": "assistant-ui/assistant-ui",
+            "tag": "cmdfold@0.2.1",
+            "prerelease": false,
+            "published_at": "2026-12-20T08:52:02Z",
+            "source_url": "https://github.com/assistant-ui/assistant-ui/releases/tag/cmdfold%400.2.1"
+          }
+        }
+      ],
+      "gold": {
+        "state": "unknown",
+        "evidence": [
+          "release-489849811",
+          "release-489849835"
+        ]
+      }
+    }
+  ]
+}
