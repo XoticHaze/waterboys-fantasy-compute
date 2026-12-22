@@ -43,6 +43,15 @@ def main():
     runner=base/"experiments/agent-fabric-j11/v1/run-technology-watch-assignment.mjs"
     cwd=base/"deployed-source/cloudflare/shared-nvidia-inference"
     receipts=[]
+    attempted=0
+    out=Path(os.environ["RUNNER_TEMP"])/"j11-technology-watch-result.json"
+    def persist(status):
+        tmp=out.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"schema":"commandcenter.j11.technology_watch_monitored_result.v1",
+            "status":status,"phases":receipts,"provider_attempt_upper_bound":attempted,
+            "production_admitted":False},separators=(",",":"))+"\n")
+        tmp.replace(out)
+    persist("INTAKE_VERIFIED_NO_PROVIDER")
     for phase in PHASES:
         need(verify_parity('1'),'exact live parity before phase required')
         # New local caller, no reused one-call closure; require clean port.
@@ -56,6 +65,8 @@ def main():
                 env={k:v for k,v in os.environ.items() if k not in ("CLOUDFLARE_API_TOKEN","CLOUDFLARE_ACCOUNT_ID")}
                 env.update(J11_CHECKPOINT_TOKEN=token,J11_TECHNOLOGY_WATCH_PHASE=phase,
                     J11_PHASE_PRIVATE_BINDING_ADMITTED="1",J11_EXPECTED_CHECKPOINT_BLOB=checkpoint)
+                attempted+=1
+                persist("PHASE_DISPATCH_ENTERED_TERMINAL_UNVERIFIED")
                 child=subprocess.run(["node",str(runner),phase],cwd=base,env=env,check=False,
                                      capture_output=True,text=True,timeout=150)
                 # Even a failed or indeterminate process is not retried.
@@ -65,12 +76,15 @@ def main():
                     isinstance(rc.get("checkpoint_blob_sha"),str) and SHA.fullmatch(rc["checkpoint_blob_sha"]),"unverified phase checkpoint")
                 checkpoint=rc["checkpoint_blob_sha"]
                 receipts.append({"phase":phase,"checkpoint_blob_sha":checkpoint,"accepted_tasks":rc["accepted_tasks"]})
+                persist("PHASE_CHECKPOINT_VERIFIED")
             finally:
                 incumbent.close_caller(p)
         finally:
             os.chdir(base)
-    out=Path(os.environ["RUNNER_TEMP"])/"j11-technology-watch-result.json"
-    out.write_text(json.dumps({"schema":"commandcenter.j11.technology_watch_monitored_result.v1","phases":receipts,
-        "provider_attempt_upper_bound":2,"production_admitted":False},separators=(",",":"))+"\n")
+    persist("TWO_PHASES_VERIFIED")
     print("J11_TECHNOLOGY_WATCH_TWO_PHASES_VERIFIED")
-if __name__=="__main__": main()
+if __name__=="__main__":
+    try: main()
+    except Exception:
+        print("J11_TECHNOLOGY_WATCH_HELD_CHECK_DURABLE_RECEIPT_NO_REPLAY")
+        raise SystemExit(1) from None
