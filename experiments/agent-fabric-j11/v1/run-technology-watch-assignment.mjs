@@ -34,13 +34,15 @@ need(Object.keys(grant).sort().join(',')==='cc_assignment_commit,controller_blob
 const fixtureBytes=await readFile(new URL('./technology-watch-assignment.json',import.meta.url));
 need(blob(fixtureBytes)===TECHNOLOGY_WATCH_BLOB&&blob(await readFile(new URL('./durable-session.mjs',import.meta.url)))===ctl,'unexpected workload/controller bytes');
 const identity={mission_id:mission,fixture_blob:TECHNOLOGY_WATCH_BLOB,controller_blob:ctl,deadline:grant.deadline,max_attempts:3};
-async function api(path,opts={}){
- const r=await fetch('https://api.github.com/repos/'+repo+'/contents/'+path,{...opts,redirect:'error',
+async function github(path,opts={}){
+ const r=await fetch('https://api.github.com/repos/'+repo+'/'+path,{...opts,redirect:'error',
   headers:{authorization:'Bearer '+token,accept:'application/vnd.github+json','content-type':'application/json','user-agent':'commandcenter-j11-fixed-workload-v1'},signal:AbortSignal.timeout(12000)});
  return {status:r.status,v:await r.json()};
 }
+const api=(path,opts)=>github('contents/'+path,opts);
 const exact=await api(intentPath+'?ref='+commit);
 need(exact.status===200&&exact.v.sha===blob(bytes),'intent mismatch');
+let reconcileLineage=false;
 const store={
  async read(){
   const {status,v}=await api(checkpoint+'?ref=main');
@@ -48,15 +50,32 @@ const store={
   need(status===200&&v.encoding==='base64'&&v.size>0&&v.size<=65536,'checkpoint unavailable');
   const data=Buffer.from(v.content,'base64');
   need(v.sha===blob(data),'checkpoint bytes mismatch');
-  return {blob_sha:v.sha,document:JSON.parse(data)};
+  const result={blob_sha:v.sha,document:JSON.parse(data)};
+  if(!reconcileLineage)return result;
+  reconcileLineage=false;
+  // The previous CAS may have succeeded despite a lost acknowledgement.
+  // Resolve only this exact path's latest commit and its sole parent; an
+  // unrelated later commit, ambiguous lineage, or read failure proves nothing.
+  try{
+   const history=await github('commits?sha=main&per_page=1&path='+encodeURIComponent(checkpoint));
+   const tip=history.v?.[0];
+   if(history.status!==200||!Array.isArray(history.v)||history.v.length!==1||!sha(tip?.sha)||tip.parents?.length!==1||!sha(tip.parents[0].sha))return result;
+   const at=await api(checkpoint+'?ref='+tip.sha), before=await api(checkpoint+'?ref='+tip.parents[0].sha);
+   if(at.status===200&&at.v.sha===v.sha&&before.status===200&&sha(before.v.sha))
+     return {...result,commit_sha:tip.sha,parent_blob_sha:before.v.sha};
+  }catch{/* fail closed, no retry */}
+  return result;
  },
  async compareAndSet(expected,d){
   const b=Buffer.from(JSON.stringify(d,null,2)+'\n');
-  const {status,v}=await api(checkpoint,{method:'PUT',body:JSON.stringify({branch:'main',
+  let result;
+  try{result=await api(checkpoint,{method:'PUT',body:JSON.stringify({branch:'main',
    message:'[skip ci] Persist J11 technology-watch context revision '+d.state.revision,
-   content:b.toString('base64'),...(expected?{sha:expected}:{})})});
+   content:b.toString('base64'),...(expected?{sha:expected}:{})})});}
+  catch(error){reconcileLineage=true;throw error;}
+  const {status,v}=result;
   if(status===409||status===422)return {status:'conflict'};
-  need((status===200||status===201)&&v.content?.sha===blob(b)&&sha(v.commit?.sha),'checkpoint write not verified');
+  if(!((status===200||status===201)&&v.content?.sha===blob(b)&&sha(v.commit?.sha))){reconcileLineage=true;throw Error('checkpoint write not verified');}
   return {status:'written',blob_sha:v.content.sha,commit_sha:v.commit.sha};
  }
 };
