@@ -27,3 +27,20 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(m.select_due_batches(c,plan),[0,2])
         plan["history_complete"]=False
         self.assertEqual(m.select_due_batches(c,plan),[])
+
+    def test_vision_separate_and_weekly(self):
+        now=datetime(2026,12,24,tzinfo=timezone.utc)
+        model=m.VISION_MODELS[1]
+        c={"catalog_http":200,"calls":1,"observed_at":now.isoformat(),"catalog_model_ids":[model],"eligible_model_ids":[model]}
+        row={"model":model,"task":"vision","at":now.isoformat(),"run":1,"job":2,"http":200,"latency_ms":200,"passed":True,"format_valid":True}
+        out=m.project(c,[row],now,True)
+        self.assertEqual(out["ranked_vision_candidates"][0]["model"],model)
+        self.assertEqual(out["ranked_assist_candidates"],[])
+        self.assertEqual(out["benchmark_due"][0]["model"],model)
+        self.assertFalse(m.select_due_vision(out))
+        stale={**row,"at":(now-timedelta(days=7)).isoformat()}
+        result=m.project(c,[stale],now,True)
+        self.assertTrue(m.select_due_vision(result))
+        self.assertFalse(result["ranked_vision_candidates"])
+        self.assertFalse(m.select_due_vision(m.project(c,[stale],now,False)))
+        self.assertFalse(m.project(c,[{**row,"format_valid":False}],now,True)["ranked_vision_candidates"])
