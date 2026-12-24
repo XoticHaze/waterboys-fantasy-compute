@@ -1,4 +1,4 @@
-name: NVIDIA J11 Release-Evidence Guarded Source Release R2
+name: NVIDIA J11 Technology-Watch Guarded Source Release
 # Existing private Worker ONLY. J11-only typed evidence Service Binding source pinned to accepted V2.
 # Draft workflow is INERT until separately reviewed and exact one-use release trigger is merged.
 # Source deployment does NOT authorize any NVIDIA provider call or cost.
@@ -7,7 +7,7 @@ name: NVIDIA J11 Release-Evidence Guarded Source Release R2
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_release_evidence_source_r2_backoff_trigger.txt']
+    paths: ['ops/nvidia_j11_technology_watch_context_source_trigger.txt']
 permissions:
   contents: read
 concurrency:
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Require exact separately reviewed R2 source release request
+      - name: Require exact separately reviewed technology-watch source release request
         env:
           GITHUB_API_READ_TOKEN: ${{ github.token }}
         shell: bash
@@ -31,7 +31,7 @@ jobs:
           sha=os.environ.get("GITHUB_SHA","")
           if not re.fullmatch(r"[a-f0-9]{40}",sha):
               raise SystemExit("UNTRUSTED_CONTROLLER_REVISION")
-          path="ops/nvidia_j11_release_evidence_source_r2_backoff_trigger.txt"
+          path="ops/nvidia_j11_technology_watch_context_source_trigger.txt"
           url="https://api.github.com/repos/XoticHaze/waterboys-fantasy-compute/contents/"+path+"?ref="+sha
           token=os.environ.get("GITHUB_API_READ_TOKEN","")
           if not isinstance(token,str) or len(token)<10:
@@ -70,8 +70,8 @@ jobs:
               if k in fields:raise SystemExit("DUPLICATED_RELEASE_REQUEST_FIELD")
               fields[k]=v
           expected={
-           "reviewed_public_source_sha":"d8ec09ecf7200801af78cf003ebdf2d65ccd616b",
-           "approval_scope":"existing_private_j11_release_evidence_source_only",
+           "reviewed_public_source_sha":"bad3244a9e0e9b450168345a614e51e63bafae7f",
+           "approval_scope":"existing_private_j11_technology_watch_context_source_only",
            "existing_worker":"cc-shared-nvidia-inference",
            "preserve_bound_NVIDIA_API_KEY_secrets_store_reference":"true",
            "preserve_CC_NVIDIA_DIAGNOSTIC_ENABLED":"0",
@@ -82,14 +82,23 @@ jobs:
           }
           if any(fields.get(k)!=v for k,v in expected.items()):
               raise SystemExit("J11_EXACT_SOURCE_RELEASE_REQUEST_NOT_ADMITTED")
-          if fields.get("previous_verified_j11_release_run")!="50763380281":
+          if fields.get("previous_verified_j11_release_run")!="50786819521":
               raise SystemExit("EXACT_PREVIOUS_SOURCE_RELEASE_RECEIPT_REQUIRED")
+          prior_run_url="https://api.github.com/repos/XoticHaze/waterboys-fantasy-compute/actions/runs/50786819521"
+          prior_run_request=Request(prior_run_url,headers={"Accept":"application/vnd.github+json",
+              "User-Agent":"cc-j11-prior-bound-source-attestor","Authorization":"Bearer "+token})
+          with urlopen(prior_run_request,timeout=18) as response:
+              prior_run=json.load(response)
+          if (prior_run.get("id")!=50786819521 or prior_run.get("head_sha")!="20675d7136cbf186dc06f1c21e8b8e3de4114afe"
+              or prior_run.get("status")!="completed" or prior_run.get("conclusion")!="success"
+              or prior_run.get("event")!="push" or prior_run.get("path")!=".github/workflows/nvidia-j11-release-evidence-bound-source.yml"):
+              raise SystemExit("EXACT_PREVIOUS_SOURCE_RELEASE_RUN_NOT_ATTESTED")
           if {"expected_predecessor_version_id","expected_predecessor_deployment_id"}.intersection(fields):
               raise SystemExit("PRIVATE_PROVIDER_IDENTITIES_MUST_NOT_ENTER_RELEASE_MARKER")
           # Do not accept a trigger manifest's CI run ID on faith. Verify the
           # actual independently published public-source workflow result.
           ci_id=fields.get("reviewed_public_source_ci_run","")
-          if ci_id!="50766255278":
+          if ci_id!="51076632555":
               raise SystemExit("EXACT_PUBLIC_SOURCE_CI_RUN_REQUIRED")
           ci_url="https://api.github.com/repos/XoticHaze/research-compute-public-/actions/runs/"+ci_id
           # This workflow's contents:read GITHUB_TOKEN belongs to WaterBoys,
@@ -127,10 +136,10 @@ jobs:
                       time.sleep(delay)
           ci_obs=public_attestation(ci_request)
           if (ci_obs.get("id")!=int(ci_id) or
-              ci_obs.get("head_sha")!="d8ec09ecf7200801af78cf003ebdf2d65ccd616b" or
+              ci_obs.get("head_sha")!="bad3244a9e0e9b450168345a614e51e63bafae7f" or
               ci_obs.get("status")!="completed" or ci_obs.get("conclusion")!="success" or
               ci_obs.get("event")!="pull_request" or
-              ci_obs.get("head_branch")!="release/nvidia-j11-evidence-hosted-proof-20261221" or
+              ci_obs.get("head_branch")!="assistant/agent-fabric-technology-watch-context-20261222" or
               ci_obs.get("path")!=".github/workflows/nvidia-j11-private-source-contract.yml" or
               (ci_obs.get("repository") or {}).get("full_name")!="XoticHaze/research-compute-public-"):
               raise SystemExit("J11_REVIEWED_PUBLIC_SOURCE_CI_NOT_ATTESTED")
@@ -138,7 +147,7 @@ jobs:
               "User-Agent":"cc-j11-exact-public-source-run-attestor"})
           jobs=public_attestation(jobs_request).get("jobs",[])
           checked=[j for j in jobs if j.get("name")=="j11-offline" and j.get("conclusion")=="success"]
-          if len(checked)!=1 or checked[0].get("id")!=156657595582:
+          if len(checked)!=1 or checked[0].get("id")!=157710651453:
               raise SystemExit("J11_EXACT_HOSTED_CHECK_MISSING")
           steps={s.get("name"):s.get("conclusion") for s in checked[0].get("steps",[])}
           if any(steps.get(name)!="success" for name in ("Read back the exact source tested",
@@ -151,7 +160,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: XoticHaze/research-compute-public-
-          ref: d8ec09ecf7200801af78cf003ebdf2d65ccd616b
+          ref: bad3244a9e0e9b450168345a614e51e63bafae7f
           fetch-depth: 2
           persist-credentials: false
       - name: Read the reviewed fixed-provider guard from this same triggering controller revision
@@ -169,8 +178,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "d8ec09ecf7200801af78cf003ebdf2d65ccd616b"
-          test "$(git rev-parse HEAD^)" = "ecb47675bff4b00558a41983605aea8548e53ace"
+          test "$(git rev-parse HEAD)" = "bad3244a9e0e9b450168345a614e51e63bafae7f"
+          test "$(git rev-parse HEAD^)" = "fc47709d1af079ab6c60e08ae1fbaf39880df51b"
           ! grep -q 'visual_fixture_runner\|nvidia-visual-fixture' src/index.js
       - name: Prepare the pinned deployment CLI without provider credentials
         working-directory: cloudflare/shared-nvidia-inference
@@ -202,8 +211,8 @@ jobs:
           rows=get('deployments')['deployments']
           dep=rows[0]
           assert dep['id']==before['deployment_id'] and dep['versions'][0]['version_id']==before['active_version_id']
-          lower=datetime.fromisoformat('2026-12-21T08:48:08+00:00')
-          upper=datetime.fromisoformat('2026-12-21T08:48:15+00:00')
+          lower=datetime.fromisoformat('2026-12-21T11:06:40+00:00')
+          upper=datetime.fromisoformat('2026-12-21T11:06:47+00:00')
           release=[d for d in rows if lower <= datetime.fromisoformat(d['created_on'].replace('Z','+00:00')) <= upper]
           assert len(release)==1 and len(release[0]['versions'])==1 and release[0]['versions'][0]['percentage']==100,'exact_source_release_anchor_missing'
           old_id=release[0]['versions'][0]['version_id']
@@ -373,8 +382,8 @@ jobs:
               "schema":"commandcenter.nvidia_j11_isolated_private_source_release_version.v1",
               "repository":os.environ["GITHUB_REPOSITORY"],"run_id":os.environ["GITHUB_RUN_ID"],
               "controller_sha":os.environ["GITHUB_SHA"],
-              "reviewed_source_sha":"d8ec09ecf7200801af78cf003ebdf2d65ccd616b",
-              "previous_verified_j11_release_run":"50763380281",
+              "reviewed_source_sha":"bad3244a9e0e9b450168345a614e51e63bafae7f",
+              "previous_verified_j11_release_run":"50786819521",
               "worker_name":"cc-shared-nvidia-inference",
               "deployment_id":deployment_id,"version_id":version_id,
               "deploy_tool_version_verified":True,
@@ -431,7 +440,7 @@ jobs:
           out={
               "schema":"commandcenter.nvidia_j11_redacted_source_release.v1",
               "controller_sha":os.environ["GITHUB_SHA"],
-              "reviewed_source_sha":"d8ec09ecf7200801af78cf003ebdf2d65ccd616b",
+              "reviewed_source_sha":"bad3244a9e0e9b450168345a614e51e63bafae7f",
               "status":"FINAL_ACTIVE_SOURCE_RELEASE_VERIFIED",
               "production_admitted":False,"nvidia_provider_calls":0,
               "active_version_identity_private":True,

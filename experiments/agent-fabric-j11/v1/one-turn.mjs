@@ -4,7 +4,8 @@
 // source/version identity must be admitted by an external trusted owner.
 export const FIXTURE_BLOB='a459d065e6188ea8b01ab1a5b2c721789587982d';
 export const RELEASE_EVIDENCE_BLOB='f85513330977851f7d199ede81a1d1640f13037d';
-const PROFILE=Object.freeze({'agent-fabric.j11.public-fictional.v1':FIXTURE_BLOB,'agent-fabric.j11.public-release-evidence.v1':RELEASE_EVIDENCE_BLOB});
+export const TECHNOLOGY_WATCH_BLOB='5bb989cb1379416f964e92c921e851fe9baa6ce0';
+const PROFILE=Object.freeze({'agent-fabric.j11.public-fictional.v1':FIXTURE_BLOB,'agent-fabric.j11.public-release-evidence.v1':RELEASE_EVIDENCE_BLOB,'agent-fabric.j11.public-technology-watch.v1':TECHNOLOGY_WATCH_BLOB});
 export const FIXED_MODEL='nvidia/nemotron-3.5-lightning-30b-a3b';
 const STATUS=new Set(['candidate_unexecuted','format_or_boundary_rejected',
   'rate_limited','provider_unavailable','transport_or_decode_failure']);
@@ -17,7 +18,7 @@ export function candidateSelector(f,identity,reserved){
     'untrusted_fixture_identity');
   need(reserved?.status==='reserved'&&reserved.dispatch===true&&
     typeof reserved.request?.attempt==='string'&&
-    /^[A-H]$/.test(reserved.request.task)&&
+    /^[A-I]$/.test(reserved.request.task)&&
     Array.isArray(reserved.request.observations), 'untrusted_reservation');
   const source=f.tasks?.find(t=>t.id===reserved.request.task);
   need(source&&source.goal===reserved.request.goal,
@@ -27,6 +28,7 @@ export function candidateSelector(f,identity,reserved){
     new Set(observedRoutes).size===observedRoutes.length &&
     observedRoutes.every(id=>source.routes.some(r=>r.id===id)),
     'observed_route_mismatch');
+  if(identity.fixture_blob===TECHNOLOGY_WATCH_BLOB)need(source.id==='I'&&['latest','latest,prior'].includes(observedRoutes.join(',')),'technology_watch_context_not_bound');
   return {fixture_blob:identity.fixture_blob,task_id:source.id,observed_routes:observedRoutes};
 }
 const APPROVED_STATES=new Set(['active','stale_degraded','guest_independent_rescue_active','unhealthy','unknown']);
