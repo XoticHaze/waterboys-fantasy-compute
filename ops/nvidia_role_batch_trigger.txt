@@ -1,1 +1,1 @@
-batch=1
+range=7:2
