@@ -63,10 +63,10 @@
       "thinkingmachines/inkling-2-small",
       "z-ai/glm-5.3-flash"
     ],
-    "head_sha": "7a16eaf38bcf2582701a313641245c293e264e0f",
-    "observed_at": "2026-12-24T09:27:52.902257+00:00",
+    "head_sha": "d9f4d83605abf116c8308778de6314b72b2762cd",
+    "observed_at": "2026-12-24T16:34:06.938424+00:00",
     "run_attempt": 1,
-    "run_id": 51555471601
+    "run_id": 51625662173
   },
   "history_complete": true,
   "next_action": "reuse_current_benchmarks",
@@ -119,17 +119,7 @@
     "writer/palmyra-med-70b-32k",
     "zyphra/zamba2-7b-instruct"
   ],
-  "ranked_assist_candidates": [
-    {
-      "attempted_tasks": 4,
-      "job_id": 155827445174,
-      "model": "nvidia/nemotron-3-ultra-550b-a55b",
-      "observed_at": "2026-12-19T15:02:10.310339+00:00",
-      "p50_ms": 2616.0,
-      "passed_tasks": 4,
-      "run_id": 50502071907
-    }
-  ],
+  "ranked_assist_candidates": [],
   "retained_benchmarks": [
     {
       "attempted_tasks": 4,
@@ -148,20 +138,20 @@
       "run_id": 50502071907
     },
     {
-      "attempted_tasks": 4,
-      "job_id": 155827445174,
+      "attempted_tasks": 1,
+      "job_id": 159342454366,
       "model": "nvidia/nemotron-3-ultra-550b-a55b",
-      "observed_at": "2026-12-19T15:02:10.310339+00:00",
-      "passed_tasks": 4,
-      "run_id": 50502071907
+      "observed_at": "2026-12-24T09:36:47.225720+00:00",
+      "passed_tasks": 0,
+      "run_id": 51556969306
     },
     {
       "attempted_tasks": 1,
-      "job_id": 155827445174,
+      "job_id": 159342454366,
       "model": "bigcode/starcoder2-15b",
-      "observed_at": "2026-12-19T15:02:10.310513+00:00",
+      "observed_at": "2026-12-24T09:36:47.225860+00:00",
       "passed_tasks": 0,
-      "run_id": 50502071907
+      "run_id": 51556969306
     },
     {
       "attempted_tasks": 1,
@@ -245,35 +235,35 @@
     },
     {
       "attempted_tasks": 1,
-      "job_id": 156265968720,
+      "job_id": 159343406734,
       "model": "perplexity-ai/pplx-decider-v1.3",
-      "observed_at": "2026-12-20T15:18:03.788977+00:00",
+      "observed_at": "2026-12-24T09:39:44.971694+00:00",
       "passed_tasks": 0,
-      "run_id": 50642613950
+      "run_id": 51557253613
     },
     {
       "attempted_tasks": 1,
-      "job_id": 156265968720,
+      "job_id": 159343406734,
       "model": "poolside/laguna-xs-2.1",
-      "observed_at": "2026-12-20T15:18:03.789109+00:00",
+      "observed_at": "2026-12-24T09:39:44.971811+00:00",
       "passed_tasks": 0,
-      "run_id": 50642613950
-    },
-    {
-      "attempted_tasks": 4,
-      "job_id": 157844807193,
-      "model": "qwen/qwen4-35b-a3b",
-      "observed_at": "2026-12-22T16:54:17.509537+00:00",
-      "passed_tasks": 3,
-      "run_id": 51114919846
+      "run_id": 51557253613
     },
     {
       "attempted_tasks": 1,
-      "job_id": 157844807193,
-      "model": "stepfun-ai/step-5-preview",
-      "observed_at": "2026-12-22T16:54:17.509635+00:00",
+      "job_id": 159343406734,
+      "model": "qwen/qwen4-35b-a3b",
+      "observed_at": "2026-12-24T09:39:44.972436+00:00",
       "passed_tasks": 0,
-      "run_id": 51114919846
+      "run_id": 51557253613
+    },
+    {
+      "attempted_tasks": 1,
+      "job_id": 159343406734,
+      "model": "stepfun-ai/step-5-preview",
+      "observed_at": "2026-12-24T09:39:44.972519+00:00",
+      "passed_tasks": 0,
+      "run_id": 51557253613
     },
     {
       "attempted_tasks": 4,
