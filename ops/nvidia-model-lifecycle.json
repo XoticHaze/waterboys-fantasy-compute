@@ -63,10 +63,10 @@
       "thinkingmachines/inkling-2-small",
       "z-ai/glm-5.3-flash"
     ],
-    "head_sha": "06b565765d3ec9781a001428c28b89a941bc7a2d",
-    "observed_at": "2026-12-23T16:41:15.945849+00:00",
+    "head_sha": "7a16eaf38bcf2582701a313641245c293e264e0f",
+    "observed_at": "2026-12-24T09:27:52.902257+00:00",
     "run_attempt": 1,
-    "run_id": 51384444644
+    "run_id": 51555471601
   },
   "history_complete": true,
   "next_action": "reuse_current_benchmarks",
