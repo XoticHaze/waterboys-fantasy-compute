@@ -1,6 +1,6 @@
 {
   "activation_authorized": false,
-  "automatic_completion_calls": 0,
+  "automatic_completion_calls": 9,
   "benchmark_due": [],
   "catalog": {
     "calls": 1,
@@ -64,9 +64,9 @@
       "z-ai/glm-5.3-flash"
     ],
     "head_sha": "d9f4d83605abf116c8308778de6314b72b2762cd",
-    "observed_at": "2026-12-25T16:38:36.569622+00:00",
+    "observed_at": "2026-12-26T15:44:46.398185+00:00",
     "run_attempt": 1,
-    "run_id": 51815747275
+    "run_id": 51970045831
   },
   "history_complete": true,
   "next_action": "reuse_current_benchmarks",
@@ -123,19 +123,19 @@
   "retained_benchmarks": [
     {
       "attempted_tasks": 4,
-      "job_id": 155827445174,
+      "job_id": 160682627708,
       "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-      "observed_at": "2026-12-19T15:02:10.308579+00:00",
+      "observed_at": "2026-12-26T15:45:17.993947+00:00",
       "passed_tasks": 1,
-      "run_id": 50502071907
+      "run_id": 51970045831
     },
     {
       "attempted_tasks": 1,
-      "job_id": 155827445174,
+      "job_id": 160682627708,
       "model": "nvidia/nemotron-3.5-bolt-e4b",
-      "observed_at": "2026-12-19T15:02:10.308809+00:00",
+      "observed_at": "2026-12-26T15:45:17.993955+00:00",
       "passed_tasks": 0,
-      "run_id": 50502071907
+      "run_id": 51970045831
     },
     {
       "attempted_tasks": 1,
@@ -155,35 +155,35 @@
     },
     {
       "attempted_tasks": 1,
-      "job_id": 155827445174,
+      "job_id": 160682627708,
       "model": "fastino/gliner2-pii",
-      "observed_at": "2026-12-19T15:02:10.311342+00:00",
+      "observed_at": "2026-12-26T15:45:36.162564+00:00",
       "passed_tasks": 0,
-      "run_id": 50502071907
+      "run_id": 51970045831
     },
     {
       "attempted_tasks": 1,
-      "job_id": 155827445174,
+      "job_id": 160682627708,
       "model": "google/gemma-3-12b-it",
-      "observed_at": "2026-12-19T15:02:10.311482+00:00",
+      "observed_at": "2026-12-26T15:45:36.162595+00:00",
       "passed_tasks": 0,
-      "run_id": 50502071907
+      "run_id": 51970045831
     },
     {
       "attempted_tasks": 1,
-      "job_id": 155827445174,
+      "job_id": 160682627708,
       "model": "google/gemma-3-4b-it",
-      "observed_at": "2026-12-19T15:02:10.312295+00:00",
+      "observed_at": "2026-12-26T15:45:54.838836+00:00",
       "passed_tasks": 0,
-      "run_id": 50502071907
+      "run_id": 51970045831
     },
     {
       "attempted_tasks": 1,
-      "job_id": 155827445174,
+      "job_id": 160682627708,
       "model": "minimaxai/minimax-m3.1-flash",
-      "observed_at": "2026-12-19T15:02:10.312459+00:00",
+      "observed_at": "2026-12-26T15:45:54.838867+00:00",
       "passed_tasks": 0,
-      "run_id": 50502071907
+      "run_id": 51970045831
     },
     {
       "attempted_tasks": 1,
