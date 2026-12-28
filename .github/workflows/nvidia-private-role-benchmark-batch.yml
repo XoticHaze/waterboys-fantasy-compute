@@ -45,6 +45,7 @@ jobs:
           node --check approved-source/cloudflare/shared-nvidia-inference/src/provider_pacing_queue.js
           python -m py_compile scripts/nvidia_role_full_catalog_campaign.py
           python -m unittest discover -s tests -p 'test_nvidia_full_catalog_campaign.py' -v
+          python -m unittest discover -s tests -p 'test_nvidia_catalog_lifecycle.py' -v
           python - <<'PY'
           import re
           from pathlib import Path
@@ -111,7 +112,7 @@ jobs:
           from pathlib import Path
           root=Path(os.environ['GITHUB_WORKSPACE'])
           sys.path.insert(0,str(root/'scripts'))
-          from nvidia_catalog_lifecycle import project,select_due_batches
+          from nvidia_catalog_lifecycle import project,select_due_batches,select_due_vision,VISION_MODELS
           from urllib.request import Request,urlopen
           from urllib.error import HTTPError
           raw=(Path(os.environ['GITHUB_WORKSPACE'])/'ops/nvidia_role_batch_trigger.txt').read_text().strip()
@@ -126,6 +127,7 @@ jobs:
           if not batches or len(batches)>5 or batches[-1]>99:
               raise SystemExit('ROLE_BATCH_COUNT_EXCEEDED')
           automatic=raw=='auto'
+          if raw=='batch=-2': batches=[-1,-2]
           # All non-legacy sweeps begin with a catalog GET. Explicit benchmark
           # requests retain their existing budget and publish on the next refresh.
           if automatic: batches=[-1]
@@ -172,8 +174,15 @@ jobs:
                   if automatic:
                       cache=json.loads((root/'nvidia-history.json').read_text())
                       plan=project(catalog,cache['observations'],datetime.now(timezone.utc),cache['complete'])
-                      batches.extend(select_due_batches(catalog,plan))
+                      vision_due=select_due_vision(plan)
+                      batches.extend(select_due_batches(catalog,plan,limit=3 if vision_due else 4))
+                      if vision_due: batches.append(-2)
                       print('NVIDIA_AUTO_DUE_BATCHES='+json.dumps(batches[1:]))
+              if batch == -2 and catalog is not None:
+                  if doc.get("catalog_model_ids")!=catalog["catalog_model_ids"]:
+                      raise SystemExit("CATALOG_CHANGED_DURING_VISION_REFRESH")
+                  if [r.get("model") for r in doc.get("results",[])]!=[m for m in VISION_MODELS if m in catalog["catalog_model_ids"]]:
+                      raise SystemExit("VISION_MODEL_IDENTITY_MISMATCH")
               if batch>=0 and automatic:
                   if doc.get('eligible_model_ids')!=catalog['eligible_model_ids'] or doc.get('catalog_model_ids')!=catalog['catalog_model_ids']:
                       raise SystemExit('CATALOG_CHANGED_DURING_AUTO_REFRESH')
