@@ -1,8 +1,8 @@
-name: NVIDIA J11 Monitored Release-Evidence Recovery R3
+name: NVIDIA J11 Monitored Scoped Assignments
 on:
   push:
     branches: [main]
-    paths: ['ops/nvidia_j11_cc_release_evidence_r3_intent.json']
+    paths: ['ops/nvidia_j11_cc_release_evidence_r3_intent.json', 'ops/nvidia_j11_technology_watch_context_20261222_intent.json']
 permissions:
   contents: write
 concurrency:
@@ -17,22 +17,30 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Select exactly one newly introduced monitored intent
+        env:
+          J11_CHECKPOINT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node experiments/agent-fabric-j11/v1/technology-watch-host-admission.mjs >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: XoticHaze/research-compute-public-
-          ref: d8ec09ecf7200801af78cf003ebdf2d65ccd616b
+          ref: ${{ env.J11_SELECTED_ROUTE == 'technology-watch' && 'bad3244a9e0e9b450168345a614e51e63bafae7f' || 'd8ec09ecf7200801af78cf003ebdf2d65ccd616b' }}
           path: deployed-source
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: env.J11_SELECTED_ROUTE == 'r3'
         with:
           repository: XoticHaze/research-compute-public-
           ref: b3d81660d9661088916ecda7c4bfb6cd54f9f08f
           path: local-classified-caller
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
       - name: Verify the distinct monitored assignment and recorded source deployment
+        if: env.J11_SELECTED_ROUTE == 'r3'
         env:
           J11_GITHUB_READ: ${{ github.token }}
         run: |
@@ -102,9 +110,38 @@ jobs:
           cp "local-classified-caller/$caller" "deployed-source/$caller"
           npx --yes wrangler@4.151.3 --version
       - name: Persist original public evidence before opening the provider window
+        if: env.J11_SELECTED_ROUTE == 'r3'
         env:
           J11_CHECKPOINT_TOKEN: ${{ github.token }}
         run: node experiments/agent-fabric-j11/v1/run-release-assignment.mjs intake
+      - name: Verify exact technology-watch checkout and phase-fenced loopback caller
+        if: env.J11_SELECTED_ROUTE == 'technology-watch'
+        run: |
+          set -euo pipefail
+          test "$(git -C deployed-source rev-parse HEAD)" = bad3244a9e0e9b450168345a614e51e63bafae7f
+          caller=experiments/agent-fabric-j11/v1/technology-watch-local-caller.mjs
+          test "$(git hash-object "$caller")" = 22dcfe762d3d6b19c8473d3e5ae71e8ed190b918
+          cp "$caller" deployed-source/cloudflare/shared-nvidia-inference/local-probe/src/j11_caller.js
+          npx --yes wrangler@4.151.3 --version
+      - name: Commit fresh technology-watch intake before enabling private binding
+        if: env.J11_SELECTED_ROUTE == 'technology-watch'
+        env:
+          J11_CHECKPOINT_TOKEN: ${{ github.token }}
+          J11_TECHNOLOGY_WATCH_PHASE: intake
+        run: |
+          set -euo pipefail
+          node experiments/agent-fabric-j11/v1/run-technology-watch-assignment.mjs intake > "$RUNNER_TEMP/j11-technology-intake.json"
+          python - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          lines=Path(os.environ['RUNNER_TEMP'],'j11-technology-intake.json').read_text().splitlines()
+          assert len(lines)==1 and lines[0].startswith('J11_TECHNOLOGY_WATCH_CONTEXT=')
+          doc=json.loads(lines[0].split('=',1)[1])
+          assert doc['status']=='intake_saved' and doc['revision']==2 and doc['provider_calls']==0
+          assert re.fullmatch('[a-f0-9]{40}',doc['blob_sha'])
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write('J11_EXPECTED_CHECKPOINT_BLOB='+doc['blob_sha']+'\n')
+          PY
       - name: Admit the incumbent private diagnostic window
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -151,13 +188,23 @@ jobs:
                   manifest[name]=(item['content_type'],hashlib.sha256(blob).hexdigest())
               assert data['main_module'] in manifest
               return data['main_module'],manifest
-          assert modules(releases[0]['versions'][0]['version_id'])==modules(before['active_version_id']),'active Worker code changed since the exact release'
+          reference=modules(releases[0]['versions'][0]['version_id'])
+          assert reference==modules(before['active_version_id']),'active Worker code changed since the exact release'
           assert get('deployments')['deployments'][0]['id']==before['deployment_id'],'active Worker moved during verification'
+          if os.environ.get('J11_SELECTED_ROUTE')=='technology-watch':
+              from technology_watch_live_parity import bindings,manifest_digest
+              from pathlib import Path
+              data={'module_digest':manifest_digest(reference),'store_digest':bindings(get,before['active_version_id'],'0')}
+              assert get('deployments')['deployments'][0]['id']==before['deployment_id']
+              p=Path(os.environ['RUNNER_TEMP'])/'j11-technology-parity.json'
+              with os.fdopen(os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as out:
+                  json.dump(data,out)
           with open(os.environ['GITHUB_ENV'],'a') as out:
               out.write('J11_DIAGNOSTIC_RESTORE=1\n')
           PY
           python scripts/nvidia_private_diagnostic_gate_once.py enable
       - name: Persist the bounded candidate, then interrupt that exact runner
+        if: env.J11_SELECTED_ROUTE == 'r3'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -202,6 +249,15 @@ jobs:
           finally:
               os.chdir(base)
           PY
+      - name: Execute two separately fenced technology-watch turns and verify durable readbacks
+        if: env.J11_SELECTED_ROUTE == 'technology-watch'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          J11_CHECKPOINT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python experiments/agent-fabric-j11/v1/run-technology-watch-host.py
       - name: Always restore the disabled diagnostic and verify original protections
         if: always() && env.J11_DIAGNOSTIC_RESTORE == '1'
         env:
@@ -223,7 +279,14 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Verify exact restored technology-watch module and secret reference
+        if: always() && env.J11_SELECTED_ROUTE == 'technology-watch' && env.J11_DIAGNOSTIC_RESTORE == '1'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python experiments/agent-fabric-j11/v1/technology_watch_live_parity.py 0
       - name: Resume the saved assignment in a fresh process with no Model Binding or provider credential
+        if: env.J11_SELECTED_ROUTE == 'r3'
         env:
           J11_CHECKPOINT_TOKEN: ${{ github.token }}
         run: |
@@ -234,7 +297,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: j11-monitored-real-assignment-result
-          path: ${{ runner.temp }}/j11-monitored-result.json
+          path: |
+            ${{ runner.temp }}/j11-monitored-result.json
+            ${{ runner.temp }}/j11-technology-watch-result.json
           retention-days: 14
           if-no-files-found: ignore
 

@@ -23,10 +23,19 @@ function harness({finished=1004,rateLimit=false,conflict=false}={}){
      production_admitted:false,provider_attempt_upper_bound:1,elapsed_ms:2000,prompt_tokens:null,completion_tokens:null};
    }})};
 }
+function verifyReceipt(result,rateLimit){
+ if(!rateLimit){assert.equal(result.receipt,null);return;}
+ assert.deepEqual(result.receipt,{model:FIXED_MODEL,task_id:'A',provider_status:'rate_limited',
+  http_status:429,prompt_tokens:null,completion_tokens:null,elapsed_ms:2000,
+  provider_attempt_upper_bound:1,private_input_used:false,production_admitted:false});
+ assert.equal(result.stop_this_pass,true);
+ assert.equal(result.provider_calls,1);
+ assert.equal(result.accepted_tasks,null);
+}
 for(const rateLimit of [false,true])test('exact lease deadline reconciles once without replay, 429='+rateLimit,async()=>{
  const h=harness({rateLimit}), result=await h.invoke();
  assert.equal(result.status,'expired_attempt_reconciled');
- assert.equal(result.receipt,null);assert.equal(result.accepted_tasks,null);assert.equal(h.calls(),1);
+ verifyReceipt(result,rateLimit);assert.equal(result.accepted_tasks,null);assert.equal(h.calls(),1);
  const r=await h.store.read(),s=r.document.state;
  assert.equal(s.pending,null);assert.equal(s.stopped,false);assert.equal(s.reserved,1);
  assert.deepEqual(s.events.map(e=>e.type),['RESERVED','UNCERTAIN_ATTEMPT']);
@@ -44,6 +53,6 @@ test('on-time result preserves normal checkpoint',async()=>{
 });
 for(const rateLimit of [false,true])test('write conflict does not claim reconciled, 429='+rateLimit,async()=>{
  const h=harness({conflict:true,rateLimit}),result=await h.invoke();
- assert.equal(result.status,'revision_conflict');assert.equal(result.receipt,null);assert.equal(h.calls(),1);
+ assert.equal(result.status,'revision_conflict');verifyReceipt(result,rateLimit);assert.equal(result.checkpoint_blob_sha,null);assert.equal(result.checkpoint_commit_sha,null);assert.equal(h.calls(),1);
  assert.equal((await h.store.read()).document.state.events.length,1);
 });
