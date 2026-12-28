@@ -1,6 +1,6 @@
 {
   "activation_authorized": false,
-  "automatic_completion_calls": 15,
+  "automatic_completion_calls": 0,
   "benchmark_due": [],
   "catalog": {
     "calls": 1,
@@ -63,10 +63,10 @@
       "thinkingmachines/inkling-2-small",
       "z-ai/glm-5.3-flash"
     ],
-    "head_sha": "d9f4d83605abf116c8308778de6314b72b2762cd",
-    "observed_at": "2026-12-27T16:17:08.816441+00:00",
+    "head_sha": "4738c0be00e6c8df648bcc114fbef24ec940e4af",
+    "observed_at": "2026-12-28T20:05:33.306336+00:00",
     "run_attempt": 1,
-    "run_id": 52136157565
+    "run_id": 52374978987
   },
   "history_complete": true,
   "next_action": "reuse_current_benchmarks",
@@ -189,7 +189,7 @@
       "attempted_tasks": 1,
       "job_id": 161214125915,
       "model": "moonshotai/kimi-k3.1-pro",
-      "observed_at": "2026-12-27T16:17:28.654346+00:00",
+      "observed_at": "2026-12-27T16:17:48.765093+00:00",
       "passed_tasks": 0,
       "run_id": 52136157565
     },
@@ -197,7 +197,7 @@
       "attempted_tasks": 4,
       "job_id": 161214125915,
       "model": "nvidia/ising-calibration-1.5-31b",
-      "observed_at": "2026-12-27T16:17:28.654405+00:00",
+      "observed_at": "2026-12-27T16:17:48.765885+00:00",
       "passed_tasks": 0,
       "run_id": 52136157565
     },
@@ -205,7 +205,7 @@
       "attempted_tasks": 4,
       "job_id": 161214125915,
       "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-      "observed_at": "2026-12-27T16:17:38.432764+00:00",
+      "observed_at": "2026-12-27T16:17:48.767073+00:00",
       "passed_tasks": 3,
       "run_id": 52136157565
     },
@@ -213,7 +213,7 @@
       "attempted_tasks": 1,
       "job_id": 161214125915,
       "model": "nvidia/nemotron-3.5-decision-8b",
-      "observed_at": "2026-12-27T16:17:38.432776+00:00",
+      "observed_at": "2026-12-27T16:17:48.767225+00:00",
       "passed_tasks": 0,
       "run_id": 52136157565
     },
@@ -221,7 +221,7 @@
       "attempted_tasks": 4,
       "job_id": 161214125915,
       "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
-      "observed_at": "2026-12-27T16:17:48.761918+00:00",
+      "observed_at": "2026-12-27T16:17:48.768409+00:00",
       "passed_tasks": 2,
       "run_id": 52136157565
     },
@@ -229,7 +229,7 @@
       "attempted_tasks": 1,
       "job_id": 161214125915,
       "model": "nvidia/nvclip",
-      "observed_at": "2026-12-27T16:17:48.761927+00:00",
+      "observed_at": "2026-12-27T16:17:48.768541+00:00",
       "passed_tasks": 0,
       "run_id": 52136157565
     },
