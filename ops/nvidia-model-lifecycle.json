@@ -1,17 +1,7 @@
 {
   "activation_authorized": false,
-  "automatic_completion_calls": 18,
-  "benchmark_due": [
-    {
-      "attempted_tasks": 1,
-      "job_id": 157844807193,
-      "model": "z-ai/glm-5.3-flash",
-      "observed_at": "2026-12-22T16:54:17.510835+00:00",
-      "passed_tasks": 0,
-      "reason": "weekly_requalification_due",
-      "run_id": 51114919846
-    }
-  ],
+  "automatic_completion_calls": 1,
+  "benchmark_due": [],
   "catalog": {
     "calls": 1,
     "catalog_http": 200,
@@ -74,12 +64,12 @@
       "z-ai/glm-5.3-flash"
     ],
     "head_sha": "4738c0be00e6c8df648bcc114fbef24ec940e4af",
-    "observed_at": "2026-12-31T17:16:54.744922+00:00",
+    "observed_at": "2027-01-01T17:30:37.054594+00:00",
     "run_attempt": 1,
-    "run_id": 53006684714
+    "run_id": 53173445834
   },
   "history_complete": true,
-  "next_action": "exact_model_benchmark_pending_budget_and_selector",
+  "next_action": "reuse_current_benchmarks",
   "not_in_current_catalog": [
     "01-ai/yi-large",
     "ai21labs/jamba-1.5-large-instruct",
@@ -134,7 +124,7 @@
       "attempted_tasks": 4,
       "job_id": 164126022822,
       "model": "nvidia/nemotron-3-ultra-550b-a55b",
-      "observed_at": "2026-12-31T17:17:00.722697+00:00",
+      "observed_at": "2026-12-31T17:18:17.167012+00:00",
       "p50_ms": 1199.0,
       "passed_tasks": 4,
       "run_id": 53006684714
@@ -143,7 +133,7 @@
       "attempted_tasks": 4,
       "job_id": 164126022822,
       "model": "thinkingmachines/inkling-2-small",
-      "observed_at": "2026-12-31T17:18:17.160956+00:00",
+      "observed_at": "2026-12-31T17:18:17.171592+00:00",
       "p50_ms": 1317.0,
       "passed_tasks": 4,
       "run_id": 53006684714
@@ -152,7 +142,7 @@
       "attempted_tasks": 4,
       "job_id": 164126022822,
       "model": "poolside/laguna-xs-2.1",
-      "observed_at": "2026-12-31T17:17:11.773499+00:00",
+      "observed_at": "2026-12-31T17:18:17.168718+00:00",
       "p50_ms": 2081.0,
       "passed_tasks": 4,
       "run_id": 53006684714
@@ -179,7 +169,7 @@
       "attempted_tasks": 4,
       "job_id": 164126022822,
       "model": "nvidia/nemotron-3-ultra-550b-a55b",
-      "observed_at": "2026-12-31T17:17:00.722697+00:00",
+      "observed_at": "2026-12-31T17:18:17.167012+00:00",
       "passed_tasks": 4,
       "run_id": 53006684714
     },
@@ -187,7 +177,7 @@
       "attempted_tasks": 1,
       "job_id": 164126022822,
       "model": "bigcode/starcoder2-15b",
-      "observed_at": "2026-12-31T17:17:00.722710+00:00",
+      "observed_at": "2026-12-31T17:18:17.167232+00:00",
       "passed_tasks": 0,
       "run_id": 53006684714
     },
@@ -275,7 +265,7 @@
       "attempted_tasks": 1,
       "job_id": 164126022822,
       "model": "perplexity-ai/pplx-decider-v1.3",
-      "observed_at": "2026-12-31T17:17:11.773428+00:00",
+      "observed_at": "2026-12-31T17:18:17.167974+00:00",
       "passed_tasks": 0,
       "run_id": 53006684714
     },
@@ -283,7 +273,7 @@
       "attempted_tasks": 4,
       "job_id": 164126022822,
       "model": "poolside/laguna-xs-2.1",
-      "observed_at": "2026-12-31T17:17:11.773499+00:00",
+      "observed_at": "2026-12-31T17:18:17.168718+00:00",
       "passed_tasks": 4,
       "run_id": 53006684714
     },
@@ -291,7 +281,7 @@
       "attempted_tasks": 1,
       "job_id": 164126022822,
       "model": "qwen/qwen4-35b-a3b",
-      "observed_at": "2026-12-31T17:17:47.816110+00:00",
+      "observed_at": "2026-12-31T17:18:17.169484+00:00",
       "passed_tasks": 0,
       "run_id": 53006684714
     },
@@ -299,7 +289,7 @@
       "attempted_tasks": 1,
       "job_id": 164126022822,
       "model": "stepfun-ai/step-5-preview",
-      "observed_at": "2026-12-31T17:17:47.816185+00:00",
+      "observed_at": "2026-12-31T17:18:17.169693+00:00",
       "passed_tasks": 0,
       "run_id": 53006684714
     },
@@ -307,7 +297,7 @@
       "attempted_tasks": 2,
       "job_id": 164126022822,
       "model": "thinkingmachines/inkling-2-mini",
-      "observed_at": "2026-12-31T17:18:17.160911+00:00",
+      "observed_at": "2026-12-31T17:18:17.170730+00:00",
       "passed_tasks": 1,
       "run_id": 53006684714
     },
@@ -315,9 +305,17 @@
       "attempted_tasks": 4,
       "job_id": 164126022822,
       "model": "thinkingmachines/inkling-2-small",
-      "observed_at": "2026-12-31T17:18:17.160956+00:00",
+      "observed_at": "2026-12-31T17:18:17.171592+00:00",
       "passed_tasks": 4,
       "run_id": 53006684714
+    },
+    {
+      "attempted_tasks": 1,
+      "job_id": 164660591607,
+      "model": "z-ai/glm-5.3-flash",
+      "observed_at": "2027-01-01T17:30:55.365258+00:00",
+      "passed_tasks": 0,
+      "run_id": 53173445834
     }
   ],
   "schema": "commandcenter.nvidia_catalog_lifecycle.v1"
